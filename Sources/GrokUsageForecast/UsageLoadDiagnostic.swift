@@ -93,7 +93,7 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
         )
         result = replacing("(?i)(bearer\\s+)[A-Za-z0-9._\\-]+", in: result, with: "$1[redacted]")
         result = replacing(
-            "(?i)\\b(token|cookie|authorization|password|secret|session|sid)\\"?\\s*[:=]\\s*\"?[A-Za-z0-9._\\-]+",
+            "(?i)\\b(token|cookie|authorization|password|secret|session|sid)\"?\\s*[:=]\\s*\"?[A-Za-z0-9._\\-]+",
             in: result,
             with: "$1=[redacted]"
         )
