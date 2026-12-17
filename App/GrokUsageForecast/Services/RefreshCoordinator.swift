@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import GrokUsageForecast
+import Network
 
 final class RefreshCoordinator: NSObject {
     private(set) var machine: RefreshMachine
@@ -12,11 +13,34 @@ final class RefreshCoordinator: NSObject {
     var onPhaseChange: ((RefreshMachine.Phase) -> Void)?
 
     private var timer: Timer?
+    private let pathMonitor = NWPathMonitor()
+    private let pathQueue = DispatchQueue(label: "grok-usage-forecast.network")
+    private var wasSatisfied: Bool?
+    private var isWatchingNetwork = false
 
     init(interval: RefreshInterval) {
         machine = RefreshMachine(now: Date(), interval: interval, unit: Self.jitterUnit())
         super.init()
         observePower()
+    }
+
+    func startNetworkWatch() {
+        guard !isWatchingNetwork else { return }
+        isWatchingNetwork = true
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let satisfied = path.status == .satisfied
+            DispatchQueue.main.async {
+                self?.handlePath(satisfied)
+            }
+        }
+        pathMonitor.start(queue: pathQueue)
+    }
+
+    func prepareManualRefresh() {
+        machine.clearBackoff(at: Date())
+        timer?.invalidate()
+        timer = nil
+        publishPhase()
     }
 
     func restoreValidators(eTag: String?, lastModified: String?) {
@@ -75,6 +99,15 @@ final class RefreshCoordinator: NSObject {
 
     static func jitterUnit() -> Double {
         Double.random(in: 0..<1)
+    }
+
+    private func handlePath(_ satisfied: Bool) {
+        let previous = wasSatisfied
+        wasSatisfied = satisfied
+        guard NetworkRefreshGate.shouldRefresh(previousSatisfied: previous, nowSatisfied: satisfied) else {
+            return
+        }
+        onFire?()
     }
 
     private func publishPhase() {

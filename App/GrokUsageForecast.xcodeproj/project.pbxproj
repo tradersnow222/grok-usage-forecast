@@ -19,6 +19,11 @@
 		B3000000000000000000000A /* ForecastPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000A /* ForecastPopoverView.swift */; };
 		B3000000000000000000000B /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000B /* SparklineView.swift */; };
 		B3000000000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000C /* Assets.xcassets */; };
+		B30000000000000000000010 /* OAuthPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* OAuthPopup.swift */; };
+		B30000000000000000000011 /* DesktopWidgetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000011 /* DesktopWidgetController.swift */; };
+		B30000000000000000000012 /* DesktopWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000012 /* DesktopWidgetView.swift */; };
+		B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000013 /* UsageForecastModel+Store.swift */; };
+		B30000000000000000000014 /* DashboardSession+Poll.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000014 /* DashboardSession+Poll.swift */; };
 		B3000000000000000000000D /* GrokUsageForecast in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000000F /* GrokUsageForecast */; };
 /* End PBXBuildFile section */
 
@@ -35,6 +40,11 @@
 		B20000000000000000000009 /* MenuBarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabel.swift; sourceTree = "<group>"; };
 		B2000000000000000000000A /* ForecastPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastPopoverView.swift; sourceTree = "<group>"; };
 		B2000000000000000000000B /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
+		B20000000000000000000010 /* OAuthPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthPopup.swift; sourceTree = "<group>"; };
+		B20000000000000000000011 /* DesktopWidgetController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopWidgetController.swift; sourceTree = "<group>"; };
+		B20000000000000000000012 /* DesktopWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopWidgetView.swift; sourceTree = "<group>"; };
+		B20000000000000000000013 /* UsageForecastModel+Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UsageForecastModel+Store.swift"; sourceTree = "<group>"; };
+		B20000000000000000000014 /* DashboardSession+Poll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardSession+Poll.swift"; sourceTree = "<group>"; };
 		B2000000000000000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B2000000000000000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B2000000000000000000000E /* Bundle.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bundle.xcconfig; sourceTree = "<group>"; };
@@ -95,6 +105,7 @@
 			children = (
 				B20000000000000000000002 /* AppPreferences.swift */,
 				B20000000000000000000003 /* UsageForecastModel.swift */,
+				B20000000000000000000013 /* UsageForecastModel+Store.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -104,6 +115,9 @@
 			children = (
 				B20000000000000000000006 /* DashboardScript.swift */,
 				B20000000000000000000005 /* DashboardSession.swift */,
+				B20000000000000000000014 /* DashboardSession+Poll.swift */,
+				B20000000000000000000011 /* DesktopWidgetController.swift */,
+				B20000000000000000000010 /* OAuthPopup.swift */,
 				B20000000000000000000004 /* RefreshCoordinator.swift */,
 				B20000000000000000000007 /* RunOutNotifier.swift */,
 				B20000000000000000000008 /* SignInPresenter.swift */,
@@ -114,6 +128,7 @@
 		B10000000000000000000019 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B20000000000000000000012 /* DesktopWidgetView.swift */,
 				B2000000000000000000000A /* ForecastPopoverView.swift */,
 				B20000000000000000000009 /* MenuBarLabel.swift */,
 				B2000000000000000000000B /* SparklineView.swift */,
@@ -202,6 +217,11 @@
 				B30000000000000000000009 /* MenuBarLabel.swift in Sources */,
 				B3000000000000000000000A /* ForecastPopoverView.swift in Sources */,
 				B3000000000000000000000B /* SparklineView.swift in Sources */,
+				B30000000000000000000010 /* OAuthPopup.swift in Sources */,
+				B30000000000000000000011 /* DesktopWidgetController.swift in Sources */,
+				B30000000000000000000012 /* DesktopWidgetView.swift in Sources */,
+				B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */,
+				B30000000000000000000014 /* DashboardSession+Poll.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

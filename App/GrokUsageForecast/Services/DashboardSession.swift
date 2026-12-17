@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import GrokUsageForecast
+import OSLog
 import WebKit
 
 enum DashboardLoadFailure {
@@ -14,7 +15,9 @@ protocol DashboardSessionDelegate: AnyObject {
     func dashboardSessionDidParse(_ dashboard: ParsedDashboard, at date: Date)
     func dashboardSessionDidConfirmUnchanged()
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure)
+    func dashboardSessionDidStall()
     func dashboardSessionDidUpdateValidators(eTag: String?, lastModified: String?)
+    func dashboardSessionDidUpdateDiagnostic(_ diagnostic: UsageLoadDiagnostic)
 }
 
 final class UsageScriptProxy: NSObject, WKScriptMessageHandler {
@@ -33,32 +36,50 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     let webView: WKWebView
 
     private let proxy = UsageScriptProxy()
-    private var activeToken = 0
-    private var settled = false
+    let logger = Logger(subsystem: "grok-usage-forecast", category: "dashboard")
+    var loadToken = 0
+    var pollGeneration = 0
+    var settled = false
+    var stalled = false
+    var payloadCount = 0
+    var notes: [String] = []
+    var domTextLength = 0
+    var domSample = ""
+    var httpStatus: Int?
+    var pending: ParsedDashboard?
+    private var popups: [ObjectIdentifier: OAuthPopup] = []
 
     override init() {
         let controller = WKUserContentController()
-        let script = WKUserScript(
-            source: DashboardScript.source,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-        controller.addUserScript(script)
+        controller.addUserScript(Self.script(DashboardScript.source))
+        controller.addUserScript(Self.script(DashboardScript.focusSource))
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
         configuration.websiteDataStore = WKWebsiteDataStore.default()
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        configuration.applicationNameForUserAgent = "Version/17.6 Safari/605.1.15"
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 960, height: 720), configuration: configuration)
         super.init()
         proxy.session = self
         controller.add(proxy, name: DashboardScript.handlerName)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.focusRingType = .none
         webView.allowsBackForwardNavigationGestures = true
     }
 
     func load(eTag: String?, lastModified: String?) {
         guard let url = URL(string: "https://cursor.com/dashboard?tab=usage") else { return }
+        loadToken += 1
+        pollGeneration += 1
         settled = false
+        stalled = false
+        payloadCount = 0
+        notes = []
+        domTextLength = 0
+        domSample = ""
+        httpStatus = nil
+        pending = nil
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let eTag, !eTag.isEmpty {
@@ -67,24 +88,59 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         if let lastModified, !lastModified.isEmpty {
             request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since")
         }
+        publish("Loading")
         webView.load(request)
     }
 
     func clearDataStore(completion: @escaping () -> Void) {
         webView.stopLoading()
         settled = true
-        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        closePopups()
         WKWebsiteDataStore.default().removeData(
-            ofTypes: types,
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: .distantPast,
             completionHandler: completion
         )
     }
 
+    func closePopups() {
+        let open = Array(popups.values)
+        popups.removeAll()
+        for popup in open {
+            popup.onClose = nil
+            popup.window.close()
+        }
+    }
+
     func receive(_ message: WKScriptMessage) {
         guard message.name == DashboardScript.handlerName, !settled else { return }
-        guard let body = message.body as? String else { return }
-        guard let parsed = UsageParser.parseJSON(Data(body.utf8), now: Date()) else { return }
+        if let source = message.webView, source !== webView { return }
+        guard let raw = message.body as? String else { return }
+        let captured = capture(raw)
+        payloadCount += 1
+        let path = URL(string: captured.url)?.path ?? ""
+        let bodyData = Data(captured.body.utf8)
+        let keys = UsageParser.topLevelKeys(in: bodyData)
+        let lowered = (path + captured.body.prefix(1500)).lowercased()
+        let interesting = lowered.contains("usage") || lowered.contains("grok")
+            || lowered.contains("billing") || lowered.contains("plan")
+        if interesting {
+            let listed = keys.prefix(6).joined(separator: ", ")
+            note("\(path.isEmpty ? "response" : path) \(listed)".trimmingCharacters(in: .whitespaces))
+        }
+        let parsed = UsageParser.parseJSON(bodyData, now: Date())
+            ?? (interesting ? UsageParser.parseHTML(captured.body, now: Date()) : nil)
+        guard let parsed else {
+            publish("Waiting for usage")
+            return
+        }
+        guard canSettle(payloadPath: path) else {
+            pending = parsed
+            note("held parse until dashboard")
+            publish("Held usage response")
+            return
+        }
+        publish("Parsed usage response")
         settleParsed(parsed)
     }
 
@@ -93,29 +149,35 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
-        guard navigationResponse.isForMainFrame,
+        guard webView === self.webView,
+              navigationResponse.isForMainFrame,
               let http = navigationResponse.response as? HTTPURLResponse else {
             decisionHandler(.allow)
             return
         }
         let status = http.statusCode
+        httpStatus = status
         if status == 304 {
             decisionHandler(.cancel)
+            publish("Not modified")
             settleUnchanged()
             return
         }
         if status == 429 {
             decisionHandler(.cancel)
+            publish("Rate limited")
             settle(.rateLimited)
             return
         }
         if (500...599).contains(status) {
             decisionHandler(.cancel)
+            publish("Server error")
             settle(.server)
             return
         }
         if status >= 400 {
             decisionHandler(.cancel)
+            publish("HTTP \(status)")
             settle(.other)
             return
         }
@@ -128,25 +190,23 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         decisionHandler(.allow)
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        activeToken += 1
-        settled = false
-    }
-
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === self.webView else { return }
         guard let url = webView.url else { return }
         if Self.isDashboard(url) {
             delegate?.dashboardSessionDidReachDashboard()
-            scheduleHTMLFallback()
-            return
+            if let pending, canSettle(payloadPath: "") {
+                publish("Parsed usage response")
+                settleParsed(pending)
+                return
+            }
         }
-        if url.scheme == "https" || url.scheme == "http" {
-            scheduleHTMLFallback()
-        }
+        guard url.scheme == "https" || url.scheme == "http" else { return }
+        schedulePolls()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        failIfNeeded(error)
+        failIfNeeded(webView, error)
     }
 
     func webView(
@@ -154,7 +214,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         didFailProvisionalNavigation navigation: WKNavigation!,
         withError error: Error
     ) {
-        failIfNeeded(error)
+        failIfNeeded(webView, error)
     }
 
     func webView(
@@ -163,61 +223,40 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if navigationAction.targetFrame == nil {
-            webView.load(navigationAction.request)
+        guard navigationAction.targetFrame == nil else { return nil }
+        let popup = OAuthPopup(configuration: configuration, features: windowFeatures)
+        popup.webView.navigationDelegate = self
+        popup.webView.uiDelegate = self
+        popup.onClose = { [weak self] webView in
+            self?.popups.removeValue(forKey: ObjectIdentifier(webView))
         }
-        return nil
+        popups[ObjectIdentifier(popup.webView)] = popup
+        popup.show()
+        return popup.webView
     }
 
-    private func failIfNeeded(_ error: Error) {
+    func webViewDidClose(_ webView: WKWebView) {
+        guard let popup = popups.removeValue(forKey: ObjectIdentifier(webView)) else { return }
+        popup.onClose = nil
+        popup.window.close()
+    }
+
+    private static func script(_ source: String) -> WKUserScript {
+        WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+    }
+
+    private func failIfNeeded(_ webView: WKWebView, _ error: Error) {
+        guard webView === self.webView else { return }
         let code = (error as NSError).code
         if code == NSURLErrorCancelled { return }
+        publish("Navigation error \(code)")
         settle(.other)
     }
 
-    private func scheduleHTMLFallback() {
-        let token = activeToken
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            guard let self, self.activeToken == token, !self.settled else { return }
-            self.readDOMText(token: token)
-        }
-    }
-
-    private func readDOMText(token: Int) {
-        webView.evaluateJavaScript(
-            "document.documentElement ? document.documentElement.outerHTML : ''"
-        ) { [weak self] result, _ in
-            guard let self, self.activeToken == token, !self.settled else { return }
-            let html = result as? String ?? ""
-            if let parsed = UsageParser.parseHTML(html, now: Date()) {
-                self.settleParsed(parsed)
-            } else {
-                self.settle(.other)
-            }
-        }
-    }
-
-    private func settleParsed(_ dashboard: ParsedDashboard) {
-        guard !settled else { return }
-        settled = true
-        delegate?.dashboardSessionDidParse(dashboard, at: Date())
-    }
-
-    private func settleUnchanged() {
-        guard !settled else { return }
-        settled = true
-        delegate?.dashboardSessionDidConfirmUnchanged()
-    }
-
-    private func settle(_ failure: DashboardLoadFailure) {
-        guard !settled else { return }
-        settled = true
-        delegate?.dashboardSessionDidFail(failure)
-    }
-
-    private static func isDashboard(_ url: URL) -> Bool {
+    static func isDashboard(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         let isCursor = host == "cursor.com" || host.hasSuffix(".cursor.com")
         return isCursor && url.path.lowercased().contains("dashboard")
     }
+
 }

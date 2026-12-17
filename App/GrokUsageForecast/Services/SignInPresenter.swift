@@ -1,29 +1,50 @@
 import AppKit
 import WebKit
 
+// KISS: a normal foreground window while signing in, then back to a menu bar app.
 final class SignInPresenter: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+    private weak var webView: WKWebView?
+    private var didPromote = false
 
     func attach(_ webView: WKWebView) {
         let window = makeWindow()
         window.contentView = webView
+        window.initialFirstResponder = webView
         self.window = window
+        self.webView = webView
     }
 
     func show() {
         guard let window else { return }
+        installEditMenu()
+        if NSApp.activationPolicy != .regular {
+            NSApp.setActivationPolicy(.regular)
+            didPromote = true
+        }
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        if let webView {
+            window.makeFirstResponder(webView)
+        }
     }
 
     func close() {
         window?.orderOut(nil)
+        restorePolicy()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
+        restorePolicy()
         return false
+    }
+
+    private func restorePolicy() {
+        guard didPromote else { return }
+        didPromote = false
+        NSApp.setActivationPolicy(.accessory)
     }
 
     private func makeWindow() -> NSWindow {
@@ -37,5 +58,27 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         return window
+    }
+
+    private func installEditMenu() {
+        let main = NSApp.mainMenu ?? NSMenu()
+        if NSApp.mainMenu == nil {
+            NSApp.mainMenu = main
+        }
+        if main.items.contains(where: { $0.title == "Edit" || $0.submenu?.title == "Edit" }) {
+            return
+        }
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        item.submenu = edit
+        main.addItem(item)
     }
 }

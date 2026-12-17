@@ -11,49 +11,66 @@ public enum UsageParser {
     }
 
     public static func parseHTML(_ html: String, now: Date) -> ParsedDashboard? {
-        let trimmed = html.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let text = visibleText(html)
-        guard let usagePercent = usagePercent(in: text) else { return nil }
-        let found = dates(in: text).sorted()
-        let cycleStart: Date?
-        let cycleReset: Date?
-        if found.count >= 2 {
-            cycleStart = found[0]
-            cycleReset = found[found.count - 1]
-        } else if let only = found.first {
-            cycleStart = only < now ? only : nil
-            cycleReset = only >= now ? only : nil
-        } else {
-            cycleStart = nil
-            cycleReset = nil
+        UsageText.parse(html: html, now: now)
+    }
+
+    public static func topLevelKeys(in data: Data) -> [String] {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return []
         }
-        return ParsedDashboard(usagePercent: usagePercent, cycleStart: cycleStart, cycleReset: cycleReset)
+        return object.keys.sorted()
+    }
+
+    private struct Candidate {
+        var percent: Double
+        var score: Int
     }
 
     private struct PartialDashboard {
-        var usagePercent: Double?
-        var fallbackPercent: Double?
+        var best: Candidate?
+        var sawUsageContext = false
         var cycleStart: Date?
         var cycleReset: Date?
 
+        mutating func consider(percent: Double, score: Int) {
+            guard percent.isFinite, percent >= 0, percent <= 10_000 else { return }
+            if let best, score <= best.score { return }
+            best = Candidate(percent: percent, score: score)
+            sawUsageContext = true
+        }
+
         func makeDashboard() -> ParsedDashboard? {
-            guard let percent = usagePercent ?? fallbackPercent, percent.isFinite else { return nil }
-            return ParsedDashboard(usagePercent: percent, cycleStart: cycleStart, cycleReset: cycleReset)
+            guard sawUsageContext, let best else { return nil }
+            return ParsedDashboard(
+                usagePercent: best.percent,
+                cycleStart: cycleStart,
+                cycleReset: cycleReset
+            )
         }
     }
 
     private static let percentKeys: Set<String> = [
-        "usagepercent", "percentused", "usagepercentage", "percentageused"
+        "usagepercent", "percentused", "usagepercentage", "percentageused",
+        "usedpercent", "usagepct", "percentusage", "grokusagepercent",
+        "weeklyusagepercent", "includedusagepercent", "planusagepercent",
+        "currentusagepercent", "totalusagepercent"
     ]
     private static let cycleStartKeys: Set<String> = [
-        "billingcyclestart", "cyclestart", "periodstart", "startofmonth"
+        "billingcyclestart", "cyclestart", "periodstart", "startofmonth",
+        "billingperiodstart", "weekstart"
     ]
     private static let cycleResetKeys: Set<String> = [
-        "billingcycleend", "cycleend", "cyclereset", "periodend", "resetat"
+        "billingcycleend", "cycleend", "cyclereset", "periodend", "resetat",
+        "resetsat", "nextreset", "resetdate", "billingperiodend"
     ]
-    private static let usedKeys: Set<String> = ["used", "numrequests", "totalused"]
-    private static let limitKeys: Set<String> = ["limit", "maxrequestusage", "maxusage"]
+    private static let usedKeys: Set<String> = [
+        "used", "numrequests", "numrequeststotal", "totalused",
+        "totalspend", "spend", "spendcents", "amountused"
+    ]
+    private static let limitKeys: Set<String> = [
+        "limit", "maxrequestusage", "maxusage", "limitcents",
+        "includedlimit", "usagelimit", "planlimit", "hardlimit", "maxspend"
+    ]
 
     private static func walk(_ value: Any, parent: String?, now: Date, into partial: inout PartialDashboard) {
         if let list = value as? [Any] {
@@ -65,45 +82,79 @@ public enum UsageParser {
         guard let object = value as? [String: Any] else { return }
         var used: Double?
         var limit: Double?
+        let context = contextScore(parent)
         for (rawKey, child) in object {
             let key = normalize(rawKey)
             if percentKeys.contains(key), let number = finiteNumber(child) {
-                partial.usagePercent = number
-            } else if (key == "percent" || key == "percentage"), parentIndicatesUsage(parent), let number = finiteNumber(child) {
-                partial.usagePercent = number
+                partial.consider(percent: number, score: 80 + context)
+            } else if (key == "percent" || key == "percentage" || key == "pct"),
+                      parentIndicatesUsage(parent),
+                      let number = finiteNumber(child) {
+                partial.consider(percent: number, score: 70 + context)
             } else if cycleStartKeys.contains(key), let date = date(from: child) {
                 partial.cycleStart = date
+                partial.sawUsageContext = true
             } else if cycleResetKeys.contains(key), let date = date(from: child) {
                 partial.cycleReset = date
+                partial.sawUsageContext = true
             } else if key == "start", parentIndicatesCycle(parent), let date = date(from: child) {
                 partial.cycleStart = date
+                partial.sawUsageContext = true
             } else if (key == "end" || key == "reset"), parentIndicatesCycle(parent), let date = date(from: child) {
                 partial.cycleReset = date
+                partial.sawUsageContext = true
             } else if key == "resetsinseconds" || key == "secondsuntilreset", let seconds = finiteNumber(child) {
                 partial.cycleReset = now.addingTimeInterval(seconds)
+                partial.sawUsageContext = true
             } else if usedKeys.contains(key) {
                 used = finiteNumber(child)
             } else if limitKeys.contains(key) {
                 limit = finiteNumber(child)
             }
+            if indicatesUsage(key) {
+                partial.sawUsageContext = true
+            }
         }
-        if partial.fallbackPercent == nil, let used, let limit, limit > 0 {
-            partial.fallbackPercent = used / limit * 100
+        let legacyPair = object.keys.contains {
+            let key = normalize($0)
+            return key == "numrequests" || key == "maxrequestusage"
+        }
+        let objectContext = object.keys.contains { key in
+            let normalized = normalize(key)
+            return indicatesUsage(normalized) || percentKeys.contains(normalized)
+                || cycleStartKeys.contains(normalized) || cycleResetKeys.contains(normalized)
+        }
+        if let used, let limit, limit > 0, (context > 0 || objectContext || legacyPair) {
+            partial.consider(percent: used / limit * 100, score: 40 + context)
         }
         for (rawKey, child) in object {
             walk(child, parent: rawKey, now: now, into: &partial)
         }
     }
 
+    private static func contextScore(_ parent: String?) -> Int {
+        guard let parent else { return 0 }
+        let key = normalize(parent)
+        var score = 0
+        if key.contains("grok") { score += 30 }
+        if indicatesUsage(key) { score += 15 }
+        return score
+    }
+
     private static func parentIndicatesUsage(_ parent: String?) -> Bool {
         guard let parent else { return false }
-        return normalize(parent).contains("usage")
+        return indicatesUsage(normalize(parent)) || normalize(parent).contains("grok")
     }
 
     private static func parentIndicatesCycle(_ parent: String?) -> Bool {
         guard let parent else { return false }
         let key = normalize(parent)
-        return key.contains("cycle") || key.contains("billing") || key.contains("period")
+        return key.contains("cycle") || key.contains("billing") || key.contains("period") || key.contains("weekly")
+    }
+
+    private static func indicatesUsage(_ key: String) -> Bool {
+        key.contains("usage") || key.contains("plan") || key.contains("included")
+            || key.contains("weekly") || key.contains("billing") || key.contains("cycle")
     }
 
     private static func normalize(_ key: String) -> String {
@@ -113,7 +164,9 @@ public enum UsageParser {
     private static func finiteNumber(_ value: Any) -> Double? {
         let number: Double?
         if let text = value as? String {
-            let cleaned = text.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)
+            let cleaned = text.replacingOccurrences(of: "%", with: "")
+                .replacingOccurrences(of: ",", with: "")
+                .trimmingCharacters(in: .whitespaces)
             number = Double(cleaned)
         } else if let numeric = value as? NSNumber, !(value is Bool) {
             number = numeric.doubleValue
@@ -126,7 +179,7 @@ public enum UsageParser {
 
     private static func date(from value: Any) -> Date? {
         if let text = value as? String {
-            return parseISO(text) ?? parseHuman(text)
+            return UsageDates.parseISO(text) ?? UsageDates.parseHuman(text)
         }
         guard let numeric = value as? NSNumber, !(value is Bool) else { return nil }
         let raw = numeric.doubleValue
@@ -137,90 +190,5 @@ public enum UsageParser {
             return Date(timeIntervalSince1970: raw)
         }
         return nil
-    }
-
-    private static func usagePercent(in text: String) -> Double? {
-        if let captured = firstCapture("usage\\D{0,48}(\\d{1,3}(?:\\.\\d+)?)\\s*%", in: text),
-           let number = Double(captured), number.isFinite {
-            return number
-        }
-        guard let captured = firstCapture("(?<!\\d)(\\d{1,3}(?:\\.\\d+)?)\\s*%", in: text),
-              let number = Double(captured), number.isFinite else {
-            return nil
-        }
-        return number
-    }
-
-    private static func visibleText(_ html: String) -> String {
-        var text = html
-        text = replacing("<script\\b.*?</script>", in: text, with: " ")
-        text = replacing("<style\\b.*?</style>", in: text, with: " ")
-        text = replacing("<[^>]+>", in: text, with: " ")
-        return text
-    }
-
-    private static func dates(in text: String) -> [Date] {
-        var found: [Date] = []
-        let isoPattern = "\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:?\\d{2})?)?"
-        found.append(contentsOf: captures(isoPattern, in: text).compactMap(parseISO))
-        let monthPattern = "[A-Za-z]{3,9}\\s+\\d{1,2},\\s+\\d{4}"
-        found.append(contentsOf: captures(monthPattern, in: text).compactMap(parseHuman))
-        return found
-    }
-
-    private static func parseISO(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        let options: [ISO8601DateFormatter.Options] = [
-            [.withInternetDateTime, .withFractionalSeconds],
-            [.withInternetDateTime],
-            [.withFullDate]
-        ]
-        for option in options {
-            formatter.formatOptions = option
-            if let date = formatter.date(from: text) {
-                return date
-            }
-        }
-        return nil
-    }
-
-    private static func parseHuman(_ text: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in ["MMM d, yyyy", "MMMM d, yyyy"] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: text) {
-                return date
-            }
-        }
-        return nil
-    }
-
-    private static func firstCapture(_ pattern: String, in text: String) -> String? {
-        captures(pattern, in: text).first
-    }
-
-    private static func captures(_ pattern: String, in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return []
-        }
-        let range = NSRange(text.startIndex..., in: text)
-        return regex.matches(in: text, range: range).compactMap { match in
-            let index = match.numberOfRanges > 1 ? 1 : 0
-            guard let captured = Range(match.range(at: index), in: text) else { return nil }
-            return String(text[captured])
-        }
-    }
-
-    private static func replacing(_ pattern: String, in text: String, with template: String) -> String {
-        guard let regex = try? NSRegularExpression(
-            pattern: pattern,
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        ) else {
-            return text
-        }
-        let range = NSRange(text.startIndex..., in: text)
-        return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
 }
