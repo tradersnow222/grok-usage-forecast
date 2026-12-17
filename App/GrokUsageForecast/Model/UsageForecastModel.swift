@@ -15,7 +15,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     @Published private(set) var intervalRaw: Int
     @Published private(set) var prefersCompact: Bool
 
-    private let preferences: AppPreferences
+    private var preferences: AppPreferences
     private var store: SnapshotStore
     private var snapshots: [UsageSnapshot] = []
     private var cycle: CycleWindow?
