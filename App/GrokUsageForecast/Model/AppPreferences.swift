@@ -13,6 +13,9 @@ struct AppPreferences {
         static let lastBand = "grok-usage-forecast.last-band"
         static let eTag = "grok-usage-forecast.etag"
         static let lastModified = "grok-usage-forecast.last-modified"
+        static let widget = "grok-usage-forecast.desktop-widget"
+        static let widgetX = "grok-usage-forecast.widget-x"
+        static let widgetY = "grok-usage-forecast.widget-y"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -65,6 +68,24 @@ struct AppPreferences {
         set { store(newValue, forKey: Key.lastModified) }
     }
 
+    var showsDesktopWidget: Bool {
+        get {
+            guard defaults.object(forKey: Key.widget) != nil else { return true }
+            return defaults.bool(forKey: Key.widget)
+        }
+        set { defaults.set(newValue, forKey: Key.widget) }
+    }
+
+    var widgetOriginX: Double? {
+        get { optionalDouble(forKey: Key.widgetX) }
+        set { setOptional(newValue, forKey: Key.widgetX) }
+    }
+
+    var widgetOriginY: Double? {
+        get { optionalDouble(forKey: Key.widgetY) }
+        set { setOptional(newValue, forKey: Key.widgetY) }
+    }
+
     private func date(forKey key: String) -> Date? {
         let stored = defaults.double(forKey: key)
         guard stored > 0 else { return nil }
@@ -72,6 +93,19 @@ struct AppPreferences {
     }
 
     private func store(_ value: String?, forKey key: String) {
+        if let value {
+            defaults.set(value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private func optionalDouble(forKey key: String) -> Double? {
+        guard defaults.object(forKey: key) != nil else { return nil }
+        return defaults.double(forKey: key)
+    }
+
+    private func setOptional(_ value: Double?, forKey key: String) {
         if let value {
             defaults.set(value, forKey: key)
         } else {

@@ -28,6 +28,7 @@ struct ForecastPopoverView: View {
         } label: {
             Label("Sign In", systemImage: "person.crop.circle")
         }
+        Toggle("Desktop Widget", isOn: widgetBinding)
         exportButton
     }
 
@@ -52,9 +53,20 @@ struct ForecastPopoverView: View {
                 SparklineView(samples: model.sparkSamples)
             }
         } else {
-            Text("Usage has not loaded yet.")
+            Text(model.widgetStatusLine)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        if model.showsDiagnostic, model.forecast != nil {
+            Text(model.diagnostic.statusLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if model.forecast == nil || model.showsDiagnostic {
+            Button("Copy Debug Info") {
+                copyDebug()
+            }
         }
         controls
     }
@@ -62,11 +74,10 @@ struct ForecastPopoverView: View {
     @ViewBuilder
     private var controls: some View {
         Button {
-            model.refresh()
+            model.refreshNow()
         } label: {
             Label("Refresh Now", systemImage: "arrow.clockwise")
         }
-        .disabled(model.isRefreshing)
 
         Picker("Interval", selection: intervalBinding) {
             Text("1m").tag(60)
@@ -88,6 +99,8 @@ struct ForecastPopoverView: View {
                 .foregroundStyle(.secondary)
         }
         Toggle("Compact", isOn: compactBinding)
+            .font(.body)
+        Toggle("Desktop Widget", isOn: widgetBinding)
             .font(.body)
         HStack {
             exportButton
@@ -119,6 +132,18 @@ struct ForecastPopoverView: View {
             get: { model.prefersCompact },
             set: { model.setPrefersCompact($0) }
         )
+    }
+
+    private var widgetBinding: Binding<Bool> {
+        Binding(
+            get: { model.showsDesktopWidget },
+            set: { model.setShowsDesktopWidget($0) }
+        )
+    }
+
+    private func copyDebug() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(model.debugText, forType: .string)
     }
 
     private func export() {

@@ -82,6 +82,15 @@ public struct RefreshMachine: Equatable, Sendable {
         scheduleImmediate(at: now, unit: unit)
     }
 
+    /// Manual refresh must not stay stuck behind a backoff timer.
+    public mutating func clearBackoff(at now: Date) {
+        backoffAttempt = 0
+        if case .scheduled = phase {
+            return
+        }
+        phase = .scheduled(now)
+    }
+
     private mutating func scheduleNext(at now: Date, unit: Double) {
         let delay = Self.scheduledDelay(interval: interval.seconds, unit: unit)
         phase = .scheduled(now.addingTimeInterval(delay))
