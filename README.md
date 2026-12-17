@@ -1,6 +1,6 @@
 # Grok Usage Forecast
 
-Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from your cursor.com dashboard, and shows a short status in the menu bar.
+Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows a short status in the menu bar.
 
 ## Install
 
@@ -46,7 +46,7 @@ Grok Usage Forecast stays on your Mac.
 - The dashboard session is a local WebKit session.
 - The app runs no server of its own.
 - The app sends no telemetry.
-- Outbound traffic goes only to your cursor.com dashboard.
+- Outbound traffic goes only to the cursor.com dashboard and the grok.com page it redirects to.
 
 ## How the forecast works
 

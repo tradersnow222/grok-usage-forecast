@@ -82,6 +82,7 @@ public enum UsageParser {
         guard let object = value as? [String: Any] else { return }
         var used: Double?
         var limit: Double?
+        var sawIncludedSpend = false
         let context = contextScore(parent)
         for (rawKey, child) in object {
             let key = normalize(rawKey)
@@ -106,8 +107,16 @@ public enum UsageParser {
             } else if key == "resetsinseconds" || key == "secondsuntilreset", let seconds = finiteNumber(child) {
                 partial.cycleReset = now.addingTimeInterval(seconds)
                 partial.sawUsageContext = true
+            } else if key == "includedspend" {
+                // Included spend is the plan allowance. totalSpend also counts bonus credits.
+                if let number = finiteNumber(child) {
+                    used = number
+                    sawIncludedSpend = true
+                }
             } else if usedKeys.contains(key) {
-                used = finiteNumber(child)
+                if !sawIncludedSpend {
+                    used = finiteNumber(child)
+                }
             } else if limitKeys.contains(key) {
                 limit = finiteNumber(child)
             }
@@ -137,6 +146,8 @@ public enum UsageParser {
         let key = normalize(parent)
         var score = 0
         if key.contains("grok") { score += 30 }
+        // Plan and included buckets are the cycle allowance. Weekly and on-demand are narrower.
+        if key.contains("plan") || key.contains("included") { score += 25 }
         if indicatesUsage(key) { score += 15 }
         return score
     }
@@ -155,6 +166,7 @@ public enum UsageParser {
     private static func indicatesUsage(_ key: String) -> Bool {
         key.contains("usage") || key.contains("plan") || key.contains("included")
             || key.contains("weekly") || key.contains("billing") || key.contains("cycle")
+            || key.contains("ondemand")
     }
 
     private static func normalize(_ key: String) -> String {
@@ -179,10 +191,25 @@ public enum UsageParser {
 
     private static func date(from value: Any) -> Date? {
         if let text = value as? String {
+            if let epoch = epochDate(fromDigitString: text) {
+                return epoch
+            }
             return UsageDates.parseISO(text) ?? UsageDates.parseHuman(text)
         }
         guard let numeric = value as? NSNumber, !(value is Bool) else { return nil }
-        let raw = numeric.doubleValue
+        return epochDate(from: numeric.doubleValue)
+    }
+
+    private static func epochDate(fromDigitString text: String) -> Date? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 10, trimmed.allSatisfy(\.isNumber), let raw = Double(trimmed) else {
+            return nil
+        }
+        return epochDate(from: raw)
+    }
+
+    private static func epochDate(from raw: Double) -> Date? {
+        guard raw.isFinite else { return nil }
         if raw > 1_000_000_000_000 {
             return Date(timeIntervalSince1970: raw / 1000)
         }

@@ -46,7 +46,8 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     var domTextLength = 0
     var domSample = ""
     var httpStatus: Int?
-    var pending: ParsedDashboard?
+    var held = HeldUsageParse()
+    var payloadSchemas: [String: String] = [:]
     private var popups: [ObjectIdentifier: OAuthPopup] = [:]
 
     override init() {
@@ -69,7 +70,8 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func load(eTag: String?, lastModified: String?) {
-        guard let url = URL(string: "https://cursor.com/dashboard?tab=usage") else { return }
+        // cursor.com redirects to grok.com. Keeping this entry URL preserves existing cursor.com cookies.
+        let url = DashboardURL.entryURL
         loadToken += 1
         pollGeneration += 1
         settled = false
@@ -79,7 +81,8 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         domTextLength = 0
         domSample = ""
         httpStatus = nil
-        pending = nil
+        held.clear()
+        payloadSchemas = [:]
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let eTag, !eTag.isEmpty {
@@ -128,20 +131,22 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             let listed = keys.prefix(6).joined(separator: ", ")
             note("\(path.isEmpty ? "response" : path) \(listed)".trimmingCharacters(in: .whitespaces))
         }
+        if DashboardURL.isUsageAPI(path),
+           let summary = UsageLoadDiagnostic.schemaSummary(of: bodyData) {
+            payloadSchemas[path] = summary
+        }
         let parsed = UsageParser.parseJSON(bodyData, now: Date())
             ?? (interesting ? UsageParser.parseHTML(captured.body, now: Date()) : nil)
-        guard let parsed else {
+        switch held.receive(parsed: parsed, pageURL: webView.url, payloadPath: path) {
+        case .waiting:
             publish("Waiting for usage")
-            return
-        }
-        guard canSettle(payloadPath: path) else {
-            pending = parsed
+        case .hold:
             note("held parse until dashboard")
             publish("Held usage response")
-            return
+        case .settle(let dashboard):
+            publish("Parsed usage response")
+            settleParsed(dashboard)
         }
-        publish("Parsed usage response")
-        settleParsed(parsed)
     }
 
     func webView(
@@ -193,13 +198,9 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
         guard let url = webView.url else { return }
-        if Self.isDashboard(url) {
+        if DashboardURL.isDashboard(url) {
             delegate?.dashboardSessionDidReachDashboard()
-            if let pending, canSettle(payloadPath: "") {
-                publish("Parsed usage response")
-                settleParsed(pending)
-                return
-            }
+            if replayHeldParse() { return }
         }
         guard url.scheme == "https" || url.scheme == "http" else { return }
         schedulePolls()
@@ -251,12 +252,6 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         if code == NSURLErrorCancelled { return }
         publish("Navigation error \(code)")
         settle(.other)
-    }
-
-    static func isDashboard(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased() else { return false }
-        let isCursor = host == "cursor.com" || host.hasSuffix(".cursor.com")
-        return isCursor && url.path.lowercased().contains("dashboard")
     }
 
 }
