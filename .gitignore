@@ -1,0 +1,14 @@
+# Swift Package Manager
+.build/
+
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Packaging outputs
+*.dmg
+
+# Notary logs
+*.notary.log
+notary-log.*

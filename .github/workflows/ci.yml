@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  test-and-build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Run tests
+        run: swift test
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          DERIVED="${RUNNER_TEMP}/DerivedData"
+          xcodebuild \
+            -project App/GrokUsageForecast.xcodeproj \
+            -scheme GrokUsageForecast \
+            -configuration Release \
+            -derivedDataPath "${DERIVED}" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          APP="$(find "${DERIVED}/Build/Products/Release" -maxdepth 2 -type d -name '*.app' -print -quit)"
+          if [[ -z "${APP}" || ! -d "${APP}" ]]; then
+            echo "error: unsigned build did not produce a .app" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          rm -rf "dist/$(basename "${APP}")"
+          cp -R "${APP}" dist/
+
+      - name: Upload unsigned app
+        uses: actions/upload-artifact@v4
+        with:
+          name: grok-usage-forecast-unsigned
+          path: dist
+          if-no-files-found: error

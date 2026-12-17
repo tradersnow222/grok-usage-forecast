@@ -1,0 +1,7 @@
+// Placeholder prefix for unsigned local builds. Not a team or company id.
+BUNDLE_ID_PREFIX = local
+
+CODE_SIGN_IDENTITY =
+DEVELOPMENT_TEAM =
+CODE_SIGNING_REQUIRED = NO
+CODE_SIGNING_ALLOWED = NO
