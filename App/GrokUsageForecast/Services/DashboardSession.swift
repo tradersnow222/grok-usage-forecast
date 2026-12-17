@@ -47,7 +47,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     var domSample = ""
     var httpStatus: Int?
     var pending: ParsedDashboard?
-    private var popups: [ObjectIdentifier: OAuthPopup] = []
+    private var popups: [ObjectIdentifier: OAuthPopup] = [:]
 
     override init() {
         let controller = WKUserContentController()

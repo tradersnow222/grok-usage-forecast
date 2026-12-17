@@ -18,7 +18,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
     func show() {
         guard let window else { return }
         installEditMenu()
-        if NSApp.activationPolicy != .regular {
+        if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
             didPromote = true
         }
