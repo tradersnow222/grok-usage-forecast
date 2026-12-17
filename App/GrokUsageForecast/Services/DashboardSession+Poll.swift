@@ -17,6 +17,7 @@ extension DashboardSession {
 
     func poll(token: Int, generation: Int, isLast: Bool) {
         guard token == loadToken, generation == pollGeneration, !settled else { return }
+        if replayHeldParse() { return }
         webView.evaluateJavaScript(Self.readDocument) { [weak self] result, _ in
             self?.consume(result: result, token: token, generation: generation, isLast: isLast)
         }
@@ -26,10 +27,11 @@ extension DashboardSession {
         guard token == loadToken, generation == pollGeneration, !settled else { return }
         let document = documentParts(result)
         domTextLength = document.text.count
-        domSample = String(document.text.prefix(500))
+        domSample = UsageLoadDiagnostic.usageSection(in: document.text)
+        if replayHeldParse() { return }
         if let parsed = UsageParser.parseHTML(document.text, now: Date())
             ?? UsageParser.parseHTML(document.html, now: Date()),
-           canSettle(payloadPath: "") {
+           DashboardURL.canSettle(pageURL: webView.url, payloadPath: "") {
             publish("Parsed dashboard text")
             settleParsed(parsed)
             return
@@ -62,13 +64,12 @@ extension DashboardSession {
         return (object["url"] as? String ?? "", body)
     }
 
-    func canSettle(payloadPath: String) -> Bool {
-        guard let url = webView.url, let host = url.host?.lowercased() else { return false }
-        let onCursor = host == "cursor.com" || host.hasSuffix(".cursor.com")
-        guard onCursor else { return false }
-        if url.path.lowercased().contains("dashboard") { return true }
-        let path = payloadPath.lowercased()
-        return path.contains("usage") || path.contains("billing")
+    func replayHeldParse() -> Bool {
+        guard !settled, let url = webView.url else { return false }
+        guard let dashboard = held.replayIfReady(pageURL: url) else { return false }
+        publish("Parsed usage response")
+        settleParsed(dashboard)
+        return true
     }
 
     func publish(_ outcome: String) {
@@ -82,7 +83,11 @@ extension DashboardSession {
             payloadCount: payloadCount,
             domTextLength: domTextLength,
             notes: notes,
-            domSample: domSample
+            domSample: domSample,
+            payloadSchemas: payloadSchemas.keys.sorted().compactMap { path in
+                guard let summary = payloadSchemas[path] else { return nil }
+                return "\(path) \(summary)"
+            }
         )
         logger.notice(
             "outcome \(outcome, privacy: .public) http \(self.httpStatus ?? 0, privacy: .public) path \(parts.path, privacy: .public) payloads \(self.payloadCount, privacy: .public) dom \(self.domTextLength, privacy: .public)"
@@ -100,7 +105,7 @@ extension DashboardSession {
     func settleParsed(_ dashboard: ParsedDashboard) {
         guard !settled else { return }
         settled = true
-        pending = nil
+        held.clear()
         delegate?.dashboardSessionDidParse(dashboard, at: Date())
     }
 

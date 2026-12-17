@@ -11,6 +11,7 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
     public var domTextLength: Int
     public var notes: [String]
     public var domSample: String
+    public var payloadSchemas: [String]
 
     public init(
         attemptedAt: Date? = nil,
@@ -21,7 +22,8 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
         payloadCount: Int = 0,
         domTextLength: Int = 0,
         notes: [String] = [],
-        domSample: String = ""
+        domSample: String = "",
+        payloadSchemas: [String] = []
     ) {
         self.attemptedAt = attemptedAt
         self.outcome = outcome
@@ -32,6 +34,7 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
         self.domTextLength = domTextLength
         self.notes = notes
         self.domSample = domSample
+        self.payloadSchemas = payloadSchemas
     }
 
     public var statusLine: String {
@@ -78,7 +81,76 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
         }
         lines.append("dom:")
         lines.append(Self.sanitize(String(domSample.prefix(500))))
+        if Self.showsUnmatchedDetail(outcome), !payloadSchemas.isEmpty {
+            lines.append("schemas:")
+            for schema in payloadSchemas {
+                lines.append("- \(Self.sanitize(schema))")
+            }
+        }
         return lines.joined(separator: "\n")
+    }
+
+    /// Extra Copy Debug Info while a usage percent has not been accepted yet.
+    public static func showsUnmatchedDetail(_ outcome: String) -> Bool {
+        let lowered = outcome.lowercased()
+        if lowered.contains("parsed") { return false }
+        if lowered.contains("not modified") { return false }
+        return true
+    }
+
+    /// Keys and value types only. String values, including emails and tokens, are omitted.
+    public static func schemaSummary(of data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        let parts = object.keys.sorted().map { key in
+            "\(key): \(schemaType(object[key] ?? NSNull()))"
+        }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Slice visible page text around the usage heading or the weekly bar.
+    public static func usageSection(in text: String, maxLength: Int = 500) -> String {
+        guard maxLength > 0, !text.isEmpty else { return "" }
+        let billing = text.range(of: "Usage & Billing", options: [.caseInsensitive, .backwards])
+        let weekly = text.range(of: "Weekly", options: [.caseInsensitive])
+        let start: String.Index
+        if let billing, let weekly {
+            if weekly.lowerBound >= billing.lowerBound,
+               text.distance(from: billing.lowerBound, to: weekly.lowerBound) <= maxLength {
+                start = billing.lowerBound
+            } else if weekly.lowerBound >= billing.lowerBound {
+                start = weekly.lowerBound
+            } else {
+                start = billing.lowerBound
+            }
+        } else if let billing {
+            start = billing.lowerBound
+        } else if let weekly {
+            start = weekly.lowerBound
+        } else {
+            start = text.startIndex
+        }
+        return String(text[start...].prefix(maxLength))
+    }
+
+    private static func schemaType(_ value: Any) -> String {
+        if value is NSNull { return "null" }
+        if value is Bool { return "bool" }
+        if value is NSNumber { return "number" }
+        if value is String { return "string" }
+        if let array = value as? [Any] {
+            guard let first = array.first else { return "array" }
+            return "array of \(schemaType(first))"
+        }
+        if let object = value as? [String: Any] {
+            let parts = object.keys.sorted().map { key in
+                "\(key): \(schemaType(object[key] ?? NSNull()))"
+            }
+            return "{ " + parts.joined(separator: ", ") + " }"
+        }
+        return "unknown"
     }
 
     public static func sanitize(_ text: String) -> String {

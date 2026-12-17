@@ -47,7 +47,7 @@ enum UsageText {
 
     private static func usagePercent(in text: String, spaced: Bool) -> Double? {
         let gap = spaced ? "\\s+\\D{0,60}?" : "\\D{0,80}"
-        let leading = "(?:grok|included usage|usage|weekly limit|on-demand|plan)\(gap)(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|percent\\b)"
+        let leading = "(?:grok|included usage|usage|weekly limit|weekly|on-demand|plan)\(gap)(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|percent\\b)"
         if let number = firstNumber(leading, in: text) {
             return number
         }

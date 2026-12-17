@@ -108,6 +108,86 @@ final class UsageParserTests: XCTestCase {
         XCTAssertNil(UsageParser.parseHTML("<p>Save 100% today</p>", now: now))
     }
 
+    func testCurrentPeriodUsagePrefersIncludedSpendAndEpochStrings() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let json = """
+        {
+          "autoBucketModels": ["default", "grok-4.5"],
+          "autoModelSelectedDisplayMessage": "You've used 3% of your included total usage",
+          "billingCycleStart": "1787040553000",
+          "billingCycleEnd": "1789718953000",
+          "displayMessage": "You've used 76% of your included usage",
+          "displayThreshold": 200,
+          "planUsage": {
+            "totalSpend": 4000,
+            "includedSpend": 1516,
+            "bonusSpend": 2484,
+            "limit": 2000,
+            "autoPercentUsed": 3.297777777777778,
+            "apiPercentUsed": 0.7111111111111111,
+            "totalPercentUsed": 3.062626262626263
+          }
+        }
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseJSON(Data(json.utf8), now: now))
+        XCTAssertEqual(parsed.usagePercent, 75.8, accuracy: 0.001)
+        XCTAssertEqual(parsed.cycleStart, Date(timeIntervalSince1970: 1_787_040_553))
+        XCTAssertEqual(parsed.cycleReset, Date(timeIntervalSince1970: 1_789_718_953))
+    }
+
+    func testNestedPlanBeatsOnDemandAndWeekly() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let json = """
+        {
+          "billingCycleStart": 1787040553000,
+          "billingCycleEnd": 1789718953000,
+          "individualUsage": {
+            "plan": { "used": 800, "limit": 1000 },
+            "onDemand": { "used": 50, "limit": 500 },
+            "weekly": { "used": 10, "limit": 100 }
+          }
+        }
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseJSON(Data(json.utf8), now: now))
+        XCTAssertEqual(parsed.usagePercent, 80, accuracy: 0.001)
+        XCTAssertEqual(parsed.cycleStart, Date(timeIntervalSince1970: 1_787_040_553))
+        XCTAssertEqual(parsed.cycleReset, Date(timeIntervalSince1970: 1_789_718_953))
+    }
+
+    func testOnDemandAndWeeklyParseWhenTheyAreTheOnlyUsage() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let onDemand = """
+        { "onDemand": { "used": 25, "limit": 100 } }
+        """
+        let weekly = """
+        { "weekly": { "used": 10, "limit": 40 } }
+        """
+        let demand = try XCTUnwrap(UsageParser.parseJSON(Data(onDemand.utf8), now: now))
+        let week = try XCTUnwrap(UsageParser.parseJSON(Data(weekly.utf8), now: now))
+        XCTAssertEqual(demand.usagePercent, 25, accuracy: 0.001)
+        XCTAssertEqual(week.usagePercent, 25, accuracy: 0.001)
+    }
+
+    func testGrokDashboardUsageDomWeeklyBar() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let html = """
+        Skip to content
+        Search
+        Overview
+        Usage & Billing
+        API keys
+        You're out of credits
+        Usage & Billing
+        Requests, tokens and spend across this workspace.
+        Date range
+        Dec 1 \u{2013} 17, 2026 (UTC)
+        Weekly
+        64%
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseHTML(html, now: now))
+        XCTAssertEqual(parsed.usagePercent, 64, accuracy: 0.001)
+    }
+
     private static func human(_ text: String) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
