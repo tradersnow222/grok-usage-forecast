@@ -7,6 +7,7 @@ struct SparkSample: Identifiable {
 
 struct SparklineView: View {
     let samples: [SparkSample]
+    var height: CGFloat = 56
 
     var body: some View {
         GeometryReader { geometry in
@@ -16,7 +17,7 @@ struct SparklineView: View {
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                 )
         }
-        .frame(height: 56)
+        .frame(height: height)
         .accessibilityLabel("Usage this cycle")
     }
 

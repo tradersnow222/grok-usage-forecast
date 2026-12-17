@@ -72,6 +72,20 @@ final class RefreshMachineTests: XCTestCase {
         XCTAssertEqual(when.timeIntervalSince(now), 0.85, accuracy: 0.001)
     }
 
+    func testManualRefreshClearsBackoff() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        machine.recordRateLimited(at: now, unit: 0.5)
+        guard case .backingOff = machine.phase else {
+            return XCTFail("429 enters backoff")
+        }
+        machine.clearBackoff(at: now)
+        guard case .scheduled(let when) = machine.phase else {
+            return XCTFail("manual refresh leaves the regular schedule")
+        }
+        XCTAssertEqual(when, now)
+    }
+
     func testNotModifiedIsSuccessWithoutClearingValidators() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
