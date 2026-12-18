@@ -8,7 +8,7 @@ struct ForecastPopoverView: View {
     @State private var showSettings = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             header
             mainContent
             if let notice = currentNotice {
@@ -20,7 +20,7 @@ struct ForecastPopoverView: View {
             }
         }
         .padding(16)
-        .frame(width: 300, alignment: .leading)
+        .frame(width: 340, alignment: .leading)
         .background(.regularMaterial)
         .animation(.easeInOut(duration: 0.18), value: showSettings)
     }
@@ -76,13 +76,10 @@ struct ForecastPopoverView: View {
     }
 
     private func summaryCard(_ used: Double) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(usageHeading)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(ForecastDisplay.percentString(used))%")
-                    .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 40, weight: .bold).monospacedDigit())
                 Text("used")
                     .font(.title3.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -92,45 +89,14 @@ struct ForecastPopoverView: View {
             .accessibilityLabel(ForecastDisplay.percentUsedText(used))
             QuotaProgressBar(
                 used: PopoverCopy.usedFraction(usagePercent: used),
-                cycleElapsed: cycleTick,
-                color: PaceTint.color(for: model.paceBand)
+                color: bandColor
             )
-            if let windowRangeText {
-                Text(windowRangeText)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+            if let calloutText {
+                PaceCallout(text: calloutText, tint: bandColor)
             }
-            HStack(alignment: .top, spacing: 12) {
-                metricColumn(title: "Forecast", value: forecastValue, detail: burnDetail)
-                metricColumn(title: "Resets", value: resetDayValue, detail: resetDetail)
-            }
-            if model.forecast != nil {
-                Text(insightText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private func metricColumn(title: String, value: String, detail: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.callout.weight(.semibold))
-                .monospacedDigit()
-            if let detail {
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+            HStack(alignment: .top, spacing: 16) {
+                PaceStatCell(title: "BURN PACE", value: burnValue, detail: budgetDetail)
+                PaceStatCell(title: "RESETS", value: resetDayValue, detail: resetDetail)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,58 +168,43 @@ struct ForecastPopoverView: View {
         )
     }
 
-    private var forecastValue: String {
-        guard let forecast = model.forecast else { return "Syncing" }
-        return PopoverCopy.forecastHeadline(
-            runOutAt: forecast.runOutAt,
-            band: forecast.band,
-            percentLeft: forecast.percentLeft
-        )
+    private var bandColor: Color {
+        PaceTint.color(for: model.paceBand)
     }
 
-    private var burnDetail: String? {
-        guard let forecast = model.forecast else { return nil }
-        return PopoverCopy.burnBudgetLine(
+    private var burnValue: String {
+        guard let forecast = model.forecast else { return "Syncing" }
+        return PopoverCopy.burnRateValue(
             burnPerDay: forecast.dailyBurnPercent,
-            budgetPerDay: forecast.safeDailyPacePercent,
             burnReady: forecast.burnReady,
             mode: model.burnRateMode
         )
     }
 
-    private var insightText: String {
-        guard let forecast = model.forecast else { return "" }
+    private var budgetDetail: String? {
+        guard let forecast = model.forecast else { return nil }
+        return PopoverCopy.budgetRateLabel(perDay: forecast.safeDailyPacePercent, mode: model.burnRateMode)
+    }
+
+    private var calloutText: String? {
+        guard let forecast = model.forecast else { return nil }
         return PopoverCopy.insightLine(
             runOutAt: forecast.runOutAt,
             band: forecast.band,
-            percentLeft: forecast.percentLeft
+            percentLeft: forecast.percentLeft,
+            reset: model.cycle?.reset
         )
     }
 
     private var resetDayValue: String {
         guard let reset = model.cycle?.reset else { return "Syncing" }
-        return PopoverCopy.resetWeekday(reset)
+        return PopoverCopy.weekdayComma(reset)
     }
 
     private var resetDetail: String? {
         guard model.cycle != nil else { return nil }
         guard let text = model.forecast?.resetCountdownText, !text.isEmpty else { return nil }
         return "\(text) left"
-    }
-
-    private var usageHeading: String {
-        guard let cycle = model.cycle else { return PopoverCopy.usageHeading(isWeekly: false) }
-        return PopoverCopy.usageHeading(isWeekly: CycleWindow.isWeekly(cycle))
-    }
-
-    private var windowRangeText: String? {
-        guard let cycle = model.cycle else { return nil }
-        return PopoverCopy.windowRange(start: cycle.start, reset: cycle.reset)
-    }
-
-    private var cycleTick: Double? {
-        guard let cycle = model.cycle else { return nil }
-        return PopoverCopy.cycleElapsedFraction(now: Date(), start: cycle.start, reset: cycle.reset)
     }
 
     private var footerText: String {

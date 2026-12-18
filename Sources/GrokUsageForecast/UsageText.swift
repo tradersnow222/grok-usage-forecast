@@ -1,35 +1,35 @@
 import Foundation
 
 enum UsageText {
-    static func parse(html: String, now: Date) -> ParsedDashboard? {
+    static func parse(html: String, now: Date, calendar: Calendar = .current) -> ParsedDashboard? {
         let trimmed = html.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let visible = dashboard(in: visibleText(trimmed), now: now, spaced: false)
+        let visible = dashboard(in: visibleText(trimmed), now: now, spaced: false, calendar: calendar)
         let embedded = embeddedJSON(in: trimmed, now: now)
         if let visible, let embedded {
             return embedded.merging(latest: visible)
         }
         if let visible { return visible }
         if let embedded { return embedded }
-        return scriptText(in: trimmed, now: now)
+        return scriptText(in: trimmed, now: now, calendar: calendar)
     }
 
-    private static func scriptText(in html: String, now: Date) -> ParsedDashboard? {
+    private static func scriptText(in html: String, now: Date, calendar: Calendar) -> ParsedDashboard? {
         for body in captures("<script\\b[^>]*>([\\s\\S]*?)</script>", in: html) {
             let lowered = body.lowercased()
             guard lowered.contains("%") || lowered.contains("percent") else { continue }
             guard lowered.contains("usage") || lowered.contains("grok") else { continue }
-            if let parsed = dashboard(in: body, now: now, spaced: true) {
+            if let parsed = dashboard(in: body, now: now, spaced: true, calendar: calendar) {
                 return parsed
             }
         }
         return nil
     }
 
-    private static func dashboard(in text: String, now: Date, spaced: Bool) -> ParsedDashboard? {
+    private static func dashboard(in text: String, now: Date, spaced: Bool, calendar: Calendar) -> ParsedDashboard? {
         let collapsed = joiningSplitDigits(replacing("\\s+", in: text, with: " "))
         guard let usagePercent = usagePercent(in: collapsed, spaced: spaced) else { return nil }
-        if let match = ResetPhrase.match(in: collapsed, now: now) {
+        if let match = ResetPhrase.match(in: collapsed, now: now, calendar: calendar) {
             return ParsedDashboard(
                 usagePercent: usagePercent,
                 cycleStart: match.start,

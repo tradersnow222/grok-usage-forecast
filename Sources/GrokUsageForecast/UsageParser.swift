@@ -10,8 +10,8 @@ public enum UsageParser {
         return partial.makeDashboard()
     }
 
-    public static func parseHTML(_ html: String, now: Date) -> ParsedDashboard? {
-        UsageText.parse(html: html, now: now)
+    public static func parseHTML(_ html: String, now: Date, calendar: Calendar = .current) -> ParsedDashboard? {
+        UsageText.parse(html: html, now: now, calendar: calendar)
     }
 
     public static func topLevelKeys(in data: Data) -> [String] {

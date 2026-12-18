@@ -47,6 +47,11 @@ public enum PopoverCopy {
         "\(weekdayName(date)) \(resetDay(date))"
     }
 
+    /// `Thu, Dec 24`.
+    public static func weekdayComma(_ date: Date) -> String {
+        "\(weekdayName(date)), \(resetDay(date))"
+    }
+
     /// Dashboard card title. `Weekly` only when the parsed window is a weekly usage cycle.
     public static func usageHeading(isWeekly: Bool) -> String {
         isWeekly ? "Weekly" : "Usage"
@@ -85,29 +90,28 @@ public enum PopoverCopy {
         return String(format: "%@ %d:%02d %@", weekday, hour12, minute, suffix)
     }
 
-    /// `/day` and run-out: `Burn ~18%/d · Budget 13%/d`.
-    /// `/hr`: `Burn ~0.8%/hr · Budget 0.5%/hr`.
-    /// Budget only, while burn is still warming up.
-    public static func burnBudgetLine(
+    /// `16%/day`, `4.2%/day`, or `0.8%/hr`. One decimal under 10, a whole number at 10 or more.
+    /// Run-out mode keeps the daily rate. The callout already states the run-out time.
+    public static func burnRateValue(
         burnPerDay: Double,
-        budgetPerDay: Double,
         burnReady: Bool,
         mode: BurnRateDisplayMode = .perDay
     ) -> String {
         let hourly = mode == .perHour
-        let unit = hourly ? "/hr" : "/d"
-        let burn = hourly ? burnPerDay / 24 : burnPerDay
-        let budgetValue = hourly ? budgetPerDay / 24 : budgetPerDay
-        let budget = "Budget \(rateText(budgetValue, hourly: hourly))%\(unit)"
-        guard burnReady, burn.isFinite, burn > 0 else { return budget }
-        return "Burn ~\(rateText(burn, hourly: hourly))%\(unit) · \(budget)"
+        guard burnReady, burnPerDay.isFinite, burnPerDay > 0 else { return "Syncing" }
+        return paceRate(hourly ? burnPerDay / 24 : burnPerDay, hourly: hourly)
     }
 
-    private static func rateText(_ value: Double, hourly: Bool) -> String {
-        if hourly {
-            return ForecastDisplay.rateNumber(value)
-        }
-        return String(ForecastDisplay.wholeNumber(value))
+    /// `14%/day budget` or `0.6%/hr budget`.
+    public static func budgetRateLabel(perDay: Double, mode: BurnRateDisplayMode = .perDay) -> String {
+        let hourly = mode == .perHour
+        let value = perDay.isFinite ? perDay : 0
+        return "\(paceRate(hourly ? value / 24 : value, hourly: hourly)) budget"
+    }
+
+    private static func paceRate(_ value: Double, hourly: Bool) -> String {
+        let unit = hourly ? "/hr" : "/day"
+        return "\(ForecastDisplay.rateNumber(value))%\(unit)"
     }
 
     public static func dailyPaceText(_ pace: Double) -> String {
@@ -127,34 +131,54 @@ public enum PopoverCopy {
         }
     }
 
+    /// One forecast line. `Runs out Wed, Dec 23 at 1:37 AM`, `On track through Thu, Dec 24`,
+    /// or `Weekly limit reached`.
     public static func insightLine(
         runOutAt: Date?,
         band: PaceBand = .onTrack,
-        percentLeft: Double = 100
+        percentLeft: Double = 100,
+        reset: Date? = nil
     ) -> String {
-        if percentLeft <= 0 {
-            return "Usage is at the limit"
+        if percentLeft.isFinite, ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+            return "Weekly limit reached"
         }
         if let runOutAt {
-            return "At current pace, runs out \(exhaustionMoment(runOutAt))"
+            return "Runs out \(weekdayComma(runOutAt)) at \(clockTime(runOutAt))"
+        }
+        if let reset {
+            return "On track through \(weekdayComma(reset))"
         }
         switch band {
-        case .onTrack:
+        case .onTrack, .tightPace:
             return "On track through reset"
-        case .tightPace:
-            return "Tight pace through reset"
         case .likelyToRunOut:
             return "At risk at this pace"
         }
     }
 
     public static func exhaustionMoment(_ date: Date) -> String {
+        "\(resetDay(date)) at \(clockTime(date))"
+    }
+
+    /// One start-of-day tick per local calendar day, oldest first.
+    public static func chartDayTicks(_ dates: [Date], calendar: Calendar = .current) -> [Date] {
+        var ticks: [Date] = []
+        for date in dates.sorted() {
+            let day = calendar.startOfDay(for: date)
+            if ticks.last != day {
+                ticks.append(day)
+            }
+        }
+        return ticks
+    }
+
+    private static func clockTime(_ date: Date) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let hour24 = parts.hour ?? 0
         let minute = parts.minute ?? 0
         let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
         let suffix = hour24 >= 12 ? "PM" : "AM"
-        return String(format: "%@ at %d:%02d %@", resetDay(date), hour12, minute, suffix)
+        return String(format: "%d:%02d %@", hour12, minute, suffix)
     }
 
     /// Remaining quota as a 0...1 fill. Values outside 0...100 clamp.
@@ -175,15 +199,6 @@ public enum PopoverCopy {
         guard total > 0 else { return 0 }
         let remaining = reset.timeIntervalSince(now)
         return min(1, max(0, remaining / total))
-    }
-
-    /// Elapsed share of the billing cycle, clamped to 0...1.
-    /// The progress tick sits at this fraction so cycle time also moves left to right.
-    public static func cycleElapsedFraction(now: Date, start: Date, reset: Date) -> Double {
-        let total = reset.timeIntervalSince(start)
-        guard total > 0 else { return 0 }
-        let elapsed = now.timeIntervalSince(start)
-        return min(1, max(0, elapsed / total))
     }
 
     /// Main-view warning only when the user would otherwise be stuck.
