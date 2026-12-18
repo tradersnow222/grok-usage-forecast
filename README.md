@@ -13,7 +13,7 @@
 
 <img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="420" />
 
-<h2><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.2.0/Grok-Usage-Forecast-1.2.0.dmg">Download for macOS</a></h2>
+<h3><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.2.0/Grok-Usage-Forecast-1.2.0.dmg">Download for macOS</a></h3>
 
 </div>
 
