@@ -16,26 +16,30 @@ extension DashboardSession {
     }
 
     func poll(token: Int, generation: Int, isLast: Bool) {
-        guard token == loadToken, generation == pollGeneration, !settled else { return }
-        if replayHeldParse() { return }
+        guard token == loadToken, generation == pollGeneration else { return }
+        if settled, accepted?.resetRank == .weekly { return }
         webView.evaluateJavaScript(Self.readDocument) { [weak self] result, _ in
             self?.consume(result: result, token: token, generation: generation, isLast: isLast)
         }
     }
 
     func consume(result: Any?, token: Int, generation: Int, isLast: Bool) {
-        guard token == loadToken, generation == pollGeneration, !settled else { return }
+        guard token == loadToken, generation == pollGeneration else { return }
+        if settled, accepted?.resetRank == .weekly { return }
         let document = documentParts(result)
         domTextLength = document.text.count
         domSample = UsageLoadDiagnostic.usageSection(in: document.text)
-        if replayHeldParse() { return }
         if let parsed = UsageParser.parseHTML(document.text, now: Date())
             ?? UsageParser.parseHTML(document.html, now: Date()),
            DashboardURL.canSettle(pageURL: webView.url, payloadPath: "") {
-            publish("Parsed dashboard text")
-            settleParsed(parsed)
+            let merged = (held.pending ?? accepted)?.merging(latest: parsed) ?? parsed
+            held.clear()
+            if !settled { publish("Parsed dashboard text") }
+            adopt(merged)
             return
         }
+        if replayHeldParse() { return }
+        if settled { return }
         if cookieGracePending, let pageURL = webView.url, DashboardURL.isIntermediateHop(pageURL, domLength: document.text.count) {
             publish(document.text.isEmpty ? "Waiting for usage" : "No usage percent yet")
             return
@@ -72,8 +76,21 @@ extension DashboardSession {
         guard !settled, let url = webView.url else { return false }
         guard let dashboard = held.replayIfReady(pageURL: url) else { return false }
         publish("Parsed usage response")
-        settleParsed(dashboard)
+        adopt(dashboard)
         return true
+    }
+
+    func adopt(_ dashboard: ParsedDashboard) {
+        let merged = accepted?.merging(latest: dashboard) ?? dashboard
+        let improved = merged.resetRank > (accepted?.resetRank ?? .none) || merged.cycleReset != accepted?.cycleReset
+        accepted = merged
+        if !settled {
+            settleParsed(merged)
+            return
+        }
+        if improved {
+            delegate?.dashboardSessionDidParse(merged, at: Date())
+        }
     }
 
     func publish(_ outcome: String) {
@@ -185,6 +202,7 @@ extension DashboardSession {
         domSample = ""
         httpStatus = nil
         held.clear()
+        accepted = nil
         payloadSchemas = [:]
         cookieDestination = nil
         cookieGracePending = false

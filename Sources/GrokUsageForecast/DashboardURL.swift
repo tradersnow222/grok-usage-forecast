@@ -154,12 +154,13 @@ public struct HeldUsageParse: Equatable, Sendable {
 
     public mutating func receive(parsed: ParsedDashboard?, pageURL: URL?, payloadPath: String) -> Decision {
         guard let parsed else { return .waiting }
+        let merged = pending?.merging(latest: parsed) ?? parsed
         guard DashboardURL.canSettle(pageURL: pageURL, payloadPath: payloadPath) else {
-            pending = parsed
+            pending = merged
             return .hold
         }
         pending = nil
-        return .settle(parsed)
+        return .settle(merged)
     }
 
     public mutating func replayIfReady(pageURL: URL?) -> ParsedDashboard? {

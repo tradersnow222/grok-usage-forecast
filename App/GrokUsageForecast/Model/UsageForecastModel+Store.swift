@@ -43,7 +43,10 @@ extension UsageForecastModel {
 
     /// Nil when the payload has no billing window and no weekly reset inside 7 days.
     func resolvedCycle(_ dashboard: ParsedDashboard, now: Date) -> CycleWindow? {
-        CycleWindow.resolve(start: dashboard.cycleStart, reset: dashboard.cycleReset, now: now)
+        guard let live = CycleWindow.resolve(start: dashboard.cycleStart, reset: dashboard.cycleReset, now: now) else {
+            return nil
+        }
+        return SavedCycleRestore.preferred(saved: cycle, live: live, now: now)
     }
 
     func loadSnapshots() {
@@ -95,7 +98,7 @@ extension UsageForecastModel {
             .filter { $0.recordedAt >= cycle.start && $0.recordedAt <= cycle.reset }
             .sorted { $0.recordedAt < $1.recordedAt }
         sparkSamples = samples.map {
-            SparkSample(id: $0.recordedAt.timeIntervalSinceReferenceDate, percent: Double($0.usagePercent))
+            SparkSample(recordedAt: $0.recordedAt, percent: Double($0.usagePercent))
         }
         guard !samples.isEmpty else {
             forecast = nil
@@ -113,10 +116,7 @@ extension UsageForecastModel {
     private func latestSparkline() -> [SparkSample] {
         guard let latest = snapshots.max(by: { $0.recordedAt < $1.recordedAt }) else { return [] }
         return [
-            SparkSample(
-                id: latest.recordedAt.timeIntervalSinceReferenceDate,
-                percent: latest.usagePercent
-            )
+            SparkSample(recordedAt: latest.recordedAt, percent: latest.usagePercent)
         ]
     }
 

@@ -47,6 +47,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     var domSample = ""
     var httpStatus: Int?
     var held = HeldUsageParse()
+    var accepted: ParsedDashboard?
     var payloadSchemas: [String: String] = [:]
     var didReloadShellAfterNotModified = false
     var activeLoadURL = DashboardURL.entryURL
@@ -112,7 +113,8 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func receive(_ message: WKScriptMessage) {
-        guard message.name == DashboardScript.handlerName, !settled else { return }
+        guard message.name == DashboardScript.handlerName else { return }
+        if settled, accepted?.resetRank == .weekly { return }
         if let source = message.webView, source !== webView { return }
         guard let raw = message.body as? String else { return }
         let captured = capture(raw)
@@ -136,13 +138,15 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             ?? (interesting ? UsageParser.parseHTML(captured.body, now: Date()) : nil)
         switch held.receive(parsed: parsed, pageURL: webView.url, payloadPath: path) {
         case .waiting:
-            publish("Waiting for usage")
+            if !settled { publish("Waiting for usage") }
         case .hold:
-            note("held parse until dashboard")
-            publish("Held usage response")
+            if !settled {
+                note("held parse until dashboard")
+                publish("Held usage response")
+            }
         case .settle(let dashboard):
-            publish("Parsed usage response")
-            settleParsed(dashboard)
+            if !settled { publish("Parsed usage response") }
+            adopt(dashboard)
         }
     }
 
@@ -237,7 +241,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         if DashboardURL.isDashboard(url) {
             delegate?.dashboardSessionDidReachDashboard()
-            if replayHeldParse() { return }
+            if replayHeldParse(), accepted?.resetRank == .weekly { return }
         }
         guard url.scheme == "https" || url.scheme == "http" else { return }
         schedulePolls()

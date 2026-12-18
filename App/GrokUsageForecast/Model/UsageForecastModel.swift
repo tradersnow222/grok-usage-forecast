@@ -49,23 +49,21 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     var menuText: String {
         guard isSignedIn, let percentLeftValue else { return "Usage" }
         if prefersCompact {
-            return "\(ForecastDisplay.percentString(percentLeftValue))%"
+            return ForecastDisplay.compactMenuLabel(percentLeftValue)
         }
-        let left = ForecastDisplay.percentLeftText(percentLeftValue)
-        guard let safePaceText else { return left }
-        return "\(left) · \(safePaceText)"
+        if let forecast {
+            return forecast.menuLabel
+        }
+        return "\(ForecastDisplay.wholeNumber(percentLeftValue))% left"
     }
 
     var tooltip: String {
         guard isSignedIn else { return AppBranding.displayName }
-        var parts = [AppBranding.displayName]
-        if let percentLeftText {
-            parts.append(percentLeftText)
+        if let forecast {
+            return "\(AppBranding.displayName). \(forecast.menuLabel)"
         }
-        if let safePaceText {
-            parts.append(safePaceText)
-        }
-        return parts.joined(separator: ". ")
+        guard let percentLeftValue else { return AppBranding.displayName }
+        return "\(AppBranding.displayName). \(ForecastDisplay.wholeNumber(percentLeftValue))% left"
     }
 
     var paceBand: PaceBand? {

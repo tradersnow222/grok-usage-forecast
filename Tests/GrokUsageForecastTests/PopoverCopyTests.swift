@@ -80,6 +80,89 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertEqual(PopoverCopy.dailyPaceText(5.9), "5.9%/day")
     }
 
+    func testMenuBarLabels() {
+        let friday = localDate(year: 2026, month: 12, day: 18, hour: 9, minute: 0)
+        let monday = localDate(year: 2026, month: 12, day: 21, hour: 22, minute: 0)
+        XCTAssertEqual(
+            MenuBarCopy.menuLabel(percentLeft: 76.7, band: .likelyToRunOut, runOutAt: monday, now: friday),
+            "77% left · Runs out Mon"
+        )
+        XCTAssertEqual(
+            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .onTrack, runOutAt: nil, now: friday),
+            "77% left · Safe"
+        )
+        XCTAssertEqual(
+            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .tightPace, runOutAt: nil, now: friday),
+            "77% left · Watch"
+        )
+        XCTAssertEqual(
+            MenuBarCopy.menuLabel(percentLeft: 0.2, band: .likelyToRunOut, runOutAt: nil, now: friday),
+            "0% left · Out"
+        )
+        XCTAssertEqual(ForecastDisplay.compactMenuLabel(76.7), "77%")
+        let soon = friday.addingTimeInterval(3 * 3_600)
+        XCTAssertEqual(ForecastDisplay.runOutPhrase(soon, now: friday), "Runs out today")
+        let tomorrow = friday.addingTimeInterval(20 * 3_600)
+        XCTAssertEqual(ForecastDisplay.runOutPhrase(tomorrow, now: friday), "Runs out tomorrow")
+        let label = MenuBarCopy.menuLabel(percentLeft: 77, band: .onTrack, runOutAt: nil, now: friday)
+        XCTAssertFalse(label.contains("—"))
+        XCTAssertFalse(label.contains("–"))
+    }
+
+    func testForecastMetricFormatting() {
+        let mondayNight = localDate(year: 2026, month: 12, day: 21, hour: 22, minute: 0)
+        XCTAssertEqual(
+            PopoverCopy.forecastHeadline(runOutAt: mondayNight, band: .likelyToRunOut, percentLeft: 77),
+            "Runs out Mon 10 PM"
+        )
+        XCTAssertEqual(
+            PopoverCopy.forecastHeadline(runOutAt: nil, band: .onTrack, percentLeft: 77),
+            "On track"
+        )
+        XCTAssertEqual(
+            PopoverCopy.forecastHeadline(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0),
+            "Out"
+        )
+        XCTAssertEqual(
+            PopoverCopy.burnBudgetLine(burnPerDay: 18.4, budgetPerDay: 13.2, burnReady: true),
+            "Burn ~18%/d · Budget 13%/d"
+        )
+        XCTAssertEqual(
+            PopoverCopy.burnBudgetLine(burnPerDay: 18, budgetPerDay: 13.3, burnReady: false),
+            "Budget 13%/d"
+        )
+        let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
+        XCTAssertEqual(PopoverCopy.resetWeekday(reset), "Thu Dec 24")
+        let line = PopoverCopy.burnBudgetLine(burnPerDay: 18, budgetPerDay: 13, burnReady: true)
+        XCTAssertFalse(line.contains("—"))
+        XCTAssertFalse(line.contains("–"))
+    }
+
+    func testDashboardWindowCopy() {
+        XCTAssertEqual(PopoverCopy.usageHeading(isWeekly: true), "Weekly")
+        XCTAssertEqual(PopoverCopy.usageHeading(isWeekly: false), "Usage")
+        let start = localDate(year: 2026, month: 12, day: 17, hour: 0, minute: 0)
+        let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
+        let range = PopoverCopy.windowRange(start: start, reset: reset)
+        XCTAssertEqual(range, "Dec 17 - Dec 24")
+        XCTAssertFalse(range.contains("—"))
+        XCTAssertFalse(range.contains("–"))
+        XCTAssertEqual(DashboardURL.preferredUsageURL.absoluteString, "https://grok.com/dashboard/usage")
+    }
+
+    func testInsightDoesNotClaimOnTrackWhenExhausted() {
+        XCTAssertEqual(
+            PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0),
+            "Usage is at the limit"
+        )
+        XCTAssertEqual(
+            PopoverCopy.insightLine(runOutAt: nil, band: .tightPace, percentLeft: 40),
+            "Tight pace through reset"
+        )
+        let line = PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0)
+        XCTAssertFalse(line.contains("On track"))
+    }
+
     func testNoticeOnlyWhenStuck() {
         XCTAssertEqual(PopoverCopy.notice(isSignedIn: false, outcome: "", httpStatus: nil), .signIn)
         XCTAssertEqual(

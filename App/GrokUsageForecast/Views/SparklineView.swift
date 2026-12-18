@@ -1,16 +1,21 @@
+import Charts
 import GrokUsageForecast
 import SwiftUI
 
-struct SparkSample: Identifiable {
-    let id: Double
+struct SparkSample: Identifiable, Equatable {
+    var id: Double { recordedAt.timeIntervalSinceReferenceDate }
+    let recordedAt: Date
+    /// Usage percent, matching the dashboard "used" reading.
     let percent: Double
 }
 
-// User rule: SwiftUI, SF Symbols, semantic colors, one view per file under 300 lines.
+// User rule: SwiftUI Charts, semantic colors, one view per file under 300 lines.
 struct SparklineView: View {
     let samples: [SparkSample]
     var bandColor: Color = .green
-    var height: CGFloat = 56
+    var height: CGFloat = 108
+
+    @State private var hoverDate: Date?
 
     var body: some View {
         if samples.count >= 2 {
@@ -20,16 +25,11 @@ struct SparklineView: View {
 
     private var chartBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
+            Text("Usage %")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
             chart
                 .frame(height: height)
-            HStack {
-                Text(caption(samples[0].percent))
-                Spacer(minLength: 8)
-                Text(caption(samples[samples.count - 1].percent))
-            }
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .monospacedDigit()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -39,98 +39,141 @@ struct SparklineView: View {
     }
 
     private var chart: some View {
-        GeometryReader { geometry in
-            let drawn = points(in: geometry.size)
-            ZStack {
-                fillPath(drawn, height: geometry.size.height)
-                    .fill(
-                        LinearGradient(
-                            colors: [bandColor.opacity(0.24), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
+        Chart {
+            ForEach(samples) { sample in
+                AreaMark(
+                    x: .value("When", sample.recordedAt),
+                    y: .value("Usage", sample.percent)
+                )
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [bandColor.opacity(0.32), bandColor.opacity(0.03)],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                curve(drawn)
-                    .stroke(
-                        bandColor,
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                    )
-                if let last = drawn.last {
-                    Circle()
-                        .fill(bandColor.opacity(0.25))
-                        .frame(width: 10, height: 10)
-                        .position(last)
-                    Circle()
-                        .fill(bandColor)
-                        .frame(width: 6, height: 6)
-                        .position(last)
+                )
+                .interpolationMethod(.linear)
+
+                LineMark(
+                    x: .value("When", sample.recordedAt),
+                    y: .value("Usage", sample.percent)
+                )
+                .foregroundStyle(bandColor)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .interpolationMethod(.linear)
+            }
+            if let selected {
+                RuleMark(x: .value("When", selected.recordedAt))
+                    .foregroundStyle(bandColor.opacity(0.55))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                PointMark(
+                    x: .value("When", selected.recordedAt),
+                    y: .value("Usage", selected.percent)
+                )
+                .foregroundStyle(bandColor)
+                .symbolSize(48)
+            }
+        }
+        .chartLegend(.hidden)
+        .chartYScale(domain: 0...yMax)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 50, 100]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                    .foregroundStyle(Color.primary.opacity(0.08))
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text("\(Int(number))%")
+                            .font(.caption2)
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(PopoverCopy.resetDay(date))
+                            .font(.caption2)
+                    }
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(Color.clear)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            hoverDate = date(at: location, proxy: proxy, geometry: geometry)
+                        case .ended:
+                            hoverDate = nil
+                        }
+                    }
+                if let selected, let plotFrame = proxy.plotFrame {
+                    let frame = geometry[plotFrame]
+                    let xInPlot = proxy.position(forX: selected.recordedAt) ?? frame.midX
+                    let x = min(max(frame.origin.x + xInPlot, 64), max(geometry.size.width - 64, 64))
+                    tooltip(selected)
+                        .position(x: x, y: 16)
                 }
             }
         }
     }
 
+    private var selected: SparkSample? {
+        guard let hoverDate else { return nil }
+        return samples.min {
+            abs($0.recordedAt.timeIntervalSince(hoverDate)) < abs($1.recordedAt.timeIntervalSince(hoverDate))
+        }
+    }
+
+    private var yMax: Double {
+        max(100, samples.map(\.percent).max() ?? 100)
+    }
+
     private var accessibilityText: String {
-        let start = caption(samples[0].percent)
-        let latest = caption(samples[samples.count - 1].percent)
-        return "Usage this cycle, from \(start) to \(latest)"
+        let latest = samples[samples.count - 1].percent
+        return "Usage percent this cycle, latest \(caption(latest)) used"
+    }
+
+    private func tooltip(_ sample: SparkSample) -> some View {
+        let used = sample.percent
+        let left = ForecastDisplay.percentLeft(usagePercent: used)
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(timestamp(sample.recordedAt))
+            Text("\(ForecastDisplay.percentString(left))% left")
+            Text("\(ForecastDisplay.percentString(used))% used")
+        }
+        .font(.caption2.monospacedDigit())
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .allowsHitTesting(false)
+    }
+
+    private func date(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
+        let x: CGFloat
+        if let plotFrame = proxy.plotFrame {
+            let frame = geometry[plotFrame]
+            x = location.x - frame.origin.x
+            guard x >= 0, x <= frame.width else { return nil }
+        } else {
+            x = location.x
+        }
+        return proxy.value(atX: x, as: Date.self)
+    }
+
+    private func timestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "MMM d, h:mm a"
+        return formatter.string(from: date)
     }
 
     private func caption(_ value: Double) -> String {
         "\(ForecastDisplay.percentString(value))%"
-    }
-
-    private func points(in size: CGSize) -> [CGPoint] {
-        let values = samples.map(\.percent)
-        let low = values.min() ?? 0
-        let high = values.max() ?? 0
-        let span = high - low
-        let flat = span < 0.001
-        let inset: CGFloat = 6
-        return values.enumerated().map { index, value in
-            let x: CGFloat
-            if values.count == 1 {
-                x = size.width / 2
-            } else {
-                x = size.width * CGFloat(index) / CGFloat(values.count - 1)
-            }
-            let y: CGFloat
-            if flat {
-                y = size.height / 2
-            } else {
-                let ratio = (value - low) / span
-                y = inset + (1 - CGFloat(ratio)) * (size.height - inset * 2)
-            }
-            return CGPoint(x: x, y: y)
-        }
-    }
-
-    private func curve(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        guard points.count > 1 else { return path }
-        if points.count == 2 {
-            path.addLine(to: points[1])
-            return path
-        }
-        for index in 0..<(points.count - 1) {
-            let p0 = points[max(index - 1, 0)]
-            let p1 = points[index]
-            let p2 = points[index + 1]
-            let p3 = points[min(index + 2, points.count - 1)]
-            let control1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
-            let control2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
-            path.addCurve(to: p2, control1: control1, control2: control2)
-        }
-        return path
-    }
-
-    private func fillPath(_ points: [CGPoint], height: CGFloat) -> Path {
-        var path = curve(points)
-        guard let first = points.first, let last = points.last else { return path }
-        path.addLine(to: CGPoint(x: last.x, y: height))
-        path.addLine(to: CGPoint(x: first.x, y: height))
-        path.closeSubpath()
-        return path
     }
 }

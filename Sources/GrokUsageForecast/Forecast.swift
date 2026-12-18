@@ -10,6 +10,8 @@ public struct Forecast: Equatable, Sendable {
     public let usagePercent: Double
     public let percentLeft: Double
     public let safeDailyPacePercent: Double
+    public let dailyBurnPercent: Double
+    public let burnReady: Bool
     public let band: PaceBand
     public let basis: VelocityBasis
     public let projectedPercentAtReset: Double
@@ -27,6 +29,8 @@ public struct Forecast: Equatable, Sendable {
         usagePercent: Double,
         percentLeft: Double,
         safeDailyPacePercent: Double,
+        dailyBurnPercent: Double,
+        burnReady: Bool,
         band: PaceBand,
         basis: VelocityBasis,
         projectedPercentAtReset: Double,
@@ -43,6 +47,8 @@ public struct Forecast: Equatable, Sendable {
         self.usagePercent = usagePercent
         self.percentLeft = percentLeft
         self.safeDailyPacePercent = safeDailyPacePercent
+        self.dailyBurnPercent = dailyBurnPercent
+        self.burnReady = burnReady
         self.band = band
         self.basis = basis
         self.projectedPercentAtReset = projectedPercentAtReset

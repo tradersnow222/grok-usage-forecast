@@ -14,16 +14,6 @@ extension UsageForecastModel {
         return ForecastDisplay.percentLeft(usagePercent: latestUsagePercent)
     }
 
-    var percentLeftText: String? {
-        percentLeftValue.map(ForecastDisplay.percentLeftText)
-    }
-
-    /// Safe pace stays unknown until a real cycle exists. The number is the engine output.
-    var safePaceText: String? {
-        guard isSignedIn, cycle != nil, let forecast else { return nil }
-        return ForecastDisplay.safePaceText(forecast.safeDailyPacePercent)
-    }
-
     var latestUsagePercent: Double? {
         snapshots.max(by: { $0.recordedAt < $1.recordedAt })?.usagePercent
     }

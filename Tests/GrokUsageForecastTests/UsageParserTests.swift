@@ -213,6 +213,124 @@ final class UsageParserTests: XCTestCase {
         XCTAssertEqual(week.usagePercent, 25, accuracy: 0.001)
     }
 
+    func testWeeklyResetBeatsMonthlyBillingCycleEnd() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 14, minute: 9))!
+        let dec24 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 14, minute: 9))!
+        let dec31 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31))!
+        let json = """
+        {
+          "usagePercent": 23.3,
+          "billingCycleStart": "2026-12-01T00:00:00Z",
+          "billingCycleEnd": "2026-12-31T00:00:00Z",
+          "weeklyResetAt": "2026-12-24T14:09:00Z"
+        }
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseJSON(Data(json.utf8), now: now))
+        XCTAssertEqual(parsed.usagePercent, 23.3, accuracy: 0.001)
+        XCTAssertEqual(parsed.resetRank, .weekly)
+        XCTAssertEqual(parsed.cycleReset, dec24)
+        XCTAssertNotEqual(parsed.cycleReset, dec31)
+        XCTAssertNil(parsed.cycleStart)
+        let window = try XCTUnwrap(CycleWindow.resolve(start: parsed.cycleStart, reset: parsed.cycleReset, now: now))
+        XCTAssertEqual(window.reset, dec24)
+        XCTAssertLessThanOrEqual(window.reset.timeIntervalSince(window.start), CycleWindow.weeklyCutoff)
+
+        let nested = """
+        {
+          "usagePercent": 23.3,
+          "billingCycleEnd": "2026-12-31T00:00:00Z",
+          "quota": { "usageResetAt": "2026-12-24T14:09:00Z" }
+        }
+        """
+        let fromQuota = try XCTUnwrap(UsageParser.parseJSON(Data(nested.utf8), now: now))
+        XCTAssertEqual(fromQuota.cycleReset, dec24)
+        XCTAssertEqual(fromQuota.resetRank, .weekly)
+    }
+
+    func testDomWeeklyPhraseBeatsMonthlyBillingCycleEnd() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 14, minute: 9))!
+        let dec24 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24))!
+        let dec17 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17))!
+        let dec31 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31))!
+        let html = """
+        <div>Weekly usage limit 23.3% used. Resets in 6 days. Dec 17 - Dec 24</div>
+        <script type="application/json">{"usagePercent":23.3,"billingCycleStart":"2026-12-01T00:00:00Z","billingCycleEnd":"2026-12-31T00:00:00Z"}</script>
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseHTML(html, now: now))
+        XCTAssertEqual(parsed.usagePercent, 23.3, accuracy: 0.001)
+        XCTAssertEqual(parsed.resetRank, .weekly)
+        XCTAssertEqual(parsed.cycleStart, dec17)
+        XCTAssertEqual(parsed.cycleReset, dec24)
+        XCTAssertNotEqual(parsed.cycleReset, dec31)
+
+        let enDash = """
+        <div>Weekly usage limit 23.3% used. Resets in 6 days. Dec 17 \u{2013} Dec 24</div>
+        <script type="application/json">{"usagePercent":23.3,"billingCycleEnd":"2026-12-31T00:00:00Z"}</script>
+        """
+        let dashed = try XCTUnwrap(UsageParser.parseHTML(enDash, now: now))
+        XCTAssertEqual(dashed.cycleReset, dec24)
+        XCTAssertEqual(dashed.resetRank, .weekly)
+        XCTAssertNotEqual(dashed.cycleReset, dec31)
+
+        let phraseOnly = """
+        <div>Weekly usage limit 23.3% used. Resets in 6 days.</div>
+        <script type="application/json">{"usagePercent":23.3,"billingCycleEnd":"2026-12-31T00:00:00Z"}</script>
+        """
+        let phrase = try XCTUnwrap(UsageParser.parseHTML(phraseOnly, now: now))
+        XCTAssertEqual(phrase.resetRank, .weekly)
+        XCTAssertEqual(phrase.cycleReset, now.addingTimeInterval(6 * 86_400))
+        XCTAssertNotEqual(phrase.cycleReset, dec31)
+    }
+
+    func testWeekRangeCrossesNewYearWithoutJumpingAhead() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let dec30 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12))!
+        let jan2 = calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12))!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: 29))!
+        let end = calendar.date(from: DateComponents(year: 2027, month: 1, day: 5))!
+        let html = "<div>Weekly usage limit 23.3% used. Dec 29 - Jan 5</div>"
+        let onDec30 = try XCTUnwrap(UsageParser.parseHTML(html, now: dec30))
+        XCTAssertEqual(onDec30.resetRank, .weekly)
+        XCTAssertEqual(onDec30.cycleStart, start)
+        XCTAssertEqual(onDec30.cycleReset, end)
+        let onJan2 = try XCTUnwrap(UsageParser.parseHTML(html, now: jan2))
+        XCTAssertEqual(onJan2.resetRank, .weekly)
+        XCTAssertEqual(onJan2.cycleStart, start)
+        XCTAssertEqual(onJan2.cycleReset, end)
+
+        let nextYearStart = calendar.date(from: DateComponents(year: 2027, month: 12, day: 17))!
+        let nextYearEnd = calendar.date(from: DateComponents(year: 2027, month: 12, day: 24))!
+        let stale = """
+        <div>Weekly usage limit 10% used. Dec 17 - Dec 24</div>
+        <script type="application/json">{"usagePercent":10,"billingCycleEnd":"2027-01-31T00:00:00Z"}</script>
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseHTML(stale, now: jan2))
+        XCTAssertNotEqual(parsed.cycleStart, nextYearStart)
+        XCTAssertNotEqual(parsed.cycleReset, nextYearEnd)
+        XCTAssertEqual(parsed.resetRank, .monthly)
+        XCTAssertEqual(parsed.cycleReset, calendar.date(from: DateComponents(year: 2027, month: 1, day: 31)))
+    }
+
+    func testShortWindowResetBeatsMonthlyPeriodEnd() throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-18T14:09:00Z")!
+        let dec24 = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-24T14:09:00Z"))
+        let json = """
+        {
+          "usagePercent": 23.3,
+          "periodEnd": "2026-12-31T00:00:00Z",
+          "windowEnd": "2026-12-24T14:09:00Z"
+        }
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseJSON(Data(json.utf8), now: now))
+        XCTAssertEqual(parsed.cycleReset, dec24)
+        XCTAssertEqual(parsed.resetRank, .shortWindow)
+    }
+
     func testGrokDashboardUsageDomWeeklyBar() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let html = """

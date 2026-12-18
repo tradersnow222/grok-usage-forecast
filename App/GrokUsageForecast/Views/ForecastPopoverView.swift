@@ -4,6 +4,7 @@ import GrokUsageForecast
 // User rule: SwiftUI-first menu bar popover. SF Rounded, tabular numerals, system materials.
 struct ForecastPopoverView: View {
     @ObservedObject var model: UsageForecastModel
+    @Environment(\.openURL) private var openURL
     @State private var showSettings = false
 
     var body: some View {
@@ -59,8 +60,7 @@ struct ForecastPopoverView: View {
     @ViewBuilder
     private var mainContent: some View {
         if model.isSignedIn, let left = model.percentLeftValue {
-            hero(left)
-            metricCard
+            summaryCard(left)
             if model.sparkSamples.count >= 2 {
                 SparklineView(
                     samples: model.sparkSamples,
@@ -75,8 +75,11 @@ struct ForecastPopoverView: View {
         }
     }
 
-    private func hero(_ left: Double) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func summaryCard(_ left: Double) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(usageHeading)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(ForecastDisplay.percentString(left))%")
                     .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
@@ -91,17 +94,18 @@ struct ForecastPopoverView: View {
                 cycleRemaining: cycleTick,
                 color: PaceTint.color(for: model.paceBand)
             )
-        }
-    }
-
-    private var metricCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+            if let windowRangeText {
+                Text(windowRangeText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
             HStack(alignment: .top, spacing: 12) {
-                metricColumn(title: "Safe pace", value: paceValue, detail: nil)
+                metricColumn(title: "Forecast", value: forecastValue, detail: burnDetail)
                 metricColumn(title: "Resets", value: resetDayValue, detail: resetDetail)
             }
             if model.forecast != nil {
-                Text(PopoverCopy.insightLine(runOutAt: model.forecast?.runOutAt))
+                Text(insightText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -137,7 +141,16 @@ struct ForecastPopoverView: View {
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .monospacedDigit()
+                .lineLimit(1)
             Spacer(minLength: 8)
+            Button("Open Dashboard") {
+                openURL(DashboardURL.preferredUsageURL)
+            }
+            .buttonStyle(.plain)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .help("Open grok.com/dashboard/usage")
+            .accessibilityLabel("Open Dashboard")
             Button {
                 model.refreshNow()
             } label: {
@@ -188,20 +201,52 @@ struct ForecastPopoverView: View {
         )
     }
 
-    private var paceValue: String {
-        guard let pace = model.forecast?.safeDailyPacePercent else { return "Syncing" }
-        return PopoverCopy.dailyPaceText(pace)
+    private var forecastValue: String {
+        guard let forecast = model.forecast else { return "Syncing" }
+        return PopoverCopy.forecastHeadline(
+            runOutAt: forecast.runOutAt,
+            band: forecast.band,
+            percentLeft: forecast.percentLeft
+        )
+    }
+
+    private var burnDetail: String? {
+        guard let forecast = model.forecast else { return nil }
+        return PopoverCopy.burnBudgetLine(
+            burnPerDay: forecast.dailyBurnPercent,
+            budgetPerDay: forecast.safeDailyPacePercent,
+            burnReady: forecast.burnReady
+        )
+    }
+
+    private var insightText: String {
+        guard let forecast = model.forecast else { return "" }
+        return PopoverCopy.insightLine(
+            runOutAt: forecast.runOutAt,
+            band: forecast.band,
+            percentLeft: forecast.percentLeft
+        )
     }
 
     private var resetDayValue: String {
         guard let reset = model.cycle?.reset else { return "Syncing" }
-        return PopoverCopy.resetDay(reset)
+        return PopoverCopy.resetWeekday(reset)
     }
 
     private var resetDetail: String? {
         guard model.cycle != nil else { return nil }
         guard let text = model.forecast?.resetCountdownText, !text.isEmpty else { return nil }
         return "\(text) left"
+    }
+
+    private var usageHeading: String {
+        guard let cycle = model.cycle else { return PopoverCopy.usageHeading(isWeekly: false) }
+        return PopoverCopy.usageHeading(isWeekly: CycleWindow.isWeekly(cycle))
+    }
+
+    private var windowRangeText: String? {
+        guard let cycle = model.cycle else { return nil }
+        return PopoverCopy.windowRange(start: cycle.start, reset: cycle.reset)
     }
 
     private var cycleTick: Double? {
