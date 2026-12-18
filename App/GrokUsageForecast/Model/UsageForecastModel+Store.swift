@@ -46,7 +46,7 @@ extension UsageForecastModel {
         guard let live = CycleWindow.resolve(start: dashboard.cycleStart, reset: dashboard.cycleReset, now: now) else {
             return nil
         }
-        return SavedCycleRestore.preferred(saved: cycle, live: live)
+        return SavedCycleRestore.preferred(saved: cycle, live: live, now: now)
     }
 
     func loadSnapshots() {

@@ -50,25 +50,19 @@ enum ResetPhrase {
         guard let month2 else { return nil }
         let calendar = utcCalendar()
         let year = calendar.component(.year, from: now)
-        guard var start = calendar.date(from: DateComponents(year: year, month: month1, day: day1)),
-              var end = calendar.date(from: DateComponents(year: year, month: month2, day: day2)) else {
-            return nil
-        }
-        if end <= start {
-            guard let next = calendar.date(byAdding: .year, value: 1, to: end) else { return nil }
-            end = next
-        }
-        if end <= now {
-            guard let startNext = calendar.date(byAdding: .year, value: 1, to: start),
-                  let endNext = calendar.date(byAdding: .year, value: 1, to: end) else {
-                return nil
+        for startYear in [year - 1, year, year + 1] {
+            let endYear = month2 < month1 ? startYear + 1 : startYear
+            guard let start = calendar.date(from: DateComponents(year: startYear, month: month1, day: day1)),
+                  let end = calendar.date(from: DateComponents(year: endYear, month: month2, day: day2)) else {
+                continue
             }
-            start = startNext
-            end = endNext
+            let span = end.timeIntervalSince(start)
+            guard span >= 6 * 86_400, span <= CycleWindow.weeklyCutoff else { continue }
+            let untilEnd = end.timeIntervalSince(now)
+            guard untilEnd > 0, untilEnd <= CycleWindow.weeklyCutoff else { continue }
+            return ResetMatch(start: start, reset: end, rank: .weekly)
         }
-        let span = end.timeIntervalSince(start)
-        guard span >= 6 * 86_400, span <= CycleWindow.weeklyCutoff else { return nil }
-        return ResetMatch(start: start, reset: end, rank: .weekly)
+        return nil
     }
 
     private static func interval(in text: String, now: Date) -> Date? {

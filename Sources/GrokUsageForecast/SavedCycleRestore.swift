@@ -18,8 +18,9 @@ public enum SavedCycleRestore {
     }
 
     /// Live weekly usage replaces a saved monthly billing window. A monthly payload does not replace a weekly one.
-    public static func preferred(saved: CycleWindow?, live: CycleWindow) -> CycleWindow {
-        guard let saved else { return live }
+    /// An in-memory weekly cycle that has already reset does not hide the live window.
+    public static func preferred(saved: CycleWindow?, live: CycleWindow, now: Date) -> CycleWindow {
+        guard let saved, saved.reset > now else { return live }
         if CycleWindow.isWeekly(live), !CycleWindow.isWeekly(saved) {
             return live
         }

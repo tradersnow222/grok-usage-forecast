@@ -37,8 +37,8 @@ final class SavedCycleRestoreTests: XCTestCase {
         )
         XCTAssertFalse(CycleWindow.isWeekly(monthly))
         XCTAssertTrue(CycleWindow.isWeekly(weekly))
-        XCTAssertEqual(SavedCycleRestore.preferred(saved: monthly, live: weekly), weekly)
-        XCTAssertEqual(SavedCycleRestore.preferred(saved: weekly, live: monthly), weekly)
+        XCTAssertEqual(SavedCycleRestore.preferred(saved: monthly, live: weekly, now: now), weekly)
+        XCTAssertEqual(SavedCycleRestore.preferred(saved: weekly, live: monthly, now: now), weekly)
         XCTAssertFalse(SavedCycleRestore.shouldArchive(previous: monthly, next: weekly))
         let corrected = SnapshotHistory.transition(
             snapshots: [UsageSnapshot(recordedAt: now.addingTimeInterval(-86_400), usagePercent: 10)],
@@ -48,6 +48,20 @@ final class SavedCycleRestoreTests: XCTestCase {
             appending: UsageSnapshot(recordedAt: now, usagePercent: 23.3)
         )
         XCTAssertTrue(corrected.archives.isEmpty)
+    }
+
+    func testExpiredWeeklyDoesNotHideLiveCycle() {
+        let expired = CycleWindow(
+            start: now.addingTimeInterval(-8 * 86_400),
+            reset: now.addingTimeInterval(-86_400)
+        )
+        let live = CycleWindow(
+            start: now.addingTimeInterval(-86_400),
+            reset: now.addingTimeInterval(20 * 86_400)
+        )
+        XCTAssertTrue(CycleWindow.isWeekly(expired))
+        XCTAssertFalse(CycleWindow.isWeekly(live))
+        XCTAssertEqual(SavedCycleRestore.preferred(saved: expired, live: live, now: now), live)
     }
 
     func testVerifiedCycleWithMissingOrInvalidDatesIsNotRestored() {

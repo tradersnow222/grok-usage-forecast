@@ -286,6 +286,36 @@ final class UsageParserTests: XCTestCase {
         XCTAssertNotEqual(phrase.cycleReset, dec31)
     }
 
+    func testWeekRangeCrossesNewYearWithoutJumpingAhead() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let dec30 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12))!
+        let jan2 = calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12))!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: 29))!
+        let end = calendar.date(from: DateComponents(year: 2027, month: 1, day: 5))!
+        let html = "<div>Weekly usage limit 23.3% used. Dec 29 - Jan 5</div>"
+        let onDec30 = try XCTUnwrap(UsageParser.parseHTML(html, now: dec30))
+        XCTAssertEqual(onDec30.resetRank, .weekly)
+        XCTAssertEqual(onDec30.cycleStart, start)
+        XCTAssertEqual(onDec30.cycleReset, end)
+        let onJan2 = try XCTUnwrap(UsageParser.parseHTML(html, now: jan2))
+        XCTAssertEqual(onJan2.resetRank, .weekly)
+        XCTAssertEqual(onJan2.cycleStart, start)
+        XCTAssertEqual(onJan2.cycleReset, end)
+
+        let nextYearStart = calendar.date(from: DateComponents(year: 2027, month: 12, day: 17))!
+        let nextYearEnd = calendar.date(from: DateComponents(year: 2027, month: 12, day: 24))!
+        let stale = """
+        <div>Weekly usage limit 10% used. Dec 17 - Dec 24</div>
+        <script type="application/json">{"usagePercent":10,"billingCycleEnd":"2027-01-31T00:00:00Z"}</script>
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseHTML(stale, now: jan2))
+        XCTAssertNotEqual(parsed.cycleStart, nextYearStart)
+        XCTAssertNotEqual(parsed.cycleReset, nextYearEnd)
+        XCTAssertEqual(parsed.resetRank, .monthly)
+        XCTAssertEqual(parsed.cycleReset, calendar.date(from: DateComponents(year: 2027, month: 1, day: 31)))
+    }
+
     func testShortWindowResetBeatsMonthlyPeriodEnd() throws {
         let now = ISO8601DateFormatter().date(from: "2026-12-18T14:09:00Z")!
         let dec24 = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-24T14:09:00Z"))
