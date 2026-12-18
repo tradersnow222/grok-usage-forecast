@@ -2,6 +2,9 @@ import Foundation
 
 /// Menu bar copy. Kept beside `ForecastDisplay` so the widget can share the rate formatter.
 public enum MenuBarCopy {
+    /// SF Symbol shown beside the signed-out menu bar label.
+    public static let signedOutSymbol = "gauge.with.dots.needle.33percent"
+
     public static func menuLabel(
         usagePercent: Double,
         band: PaceBand,

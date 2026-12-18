@@ -120,6 +120,18 @@ struct PaceStatCell: View {
 
 struct PopoverSettingsSection: View {
     @ObservedObject var model: UsageForecastModel
+    private let loginItems: any LoginItemRegistering
+
+    @State private var launchesAtLogin: Bool
+    @State private var loginItemNote: String?
+
+    init(model: UsageForecastModel, loginItems: (any LoginItemRegistering)? = nil) {
+        self.model = model
+        let service = loginItems ?? SystemLoginItemService()
+        self.loginItems = service
+        _launchesAtLogin = State(initialValue: service.isEnabled)
+        _loginItemNote = State(initialValue: nil)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -131,6 +143,14 @@ struct PopoverSettingsSection: View {
             burnPicker
             Toggle("Compact menu bar", isOn: compactBinding)
                 .font(.body)
+            Toggle("Launch at Login", isOn: launchAtLoginBinding)
+                .font(.body)
+            if let loginItemNote {
+                Text(loginItemNote)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Button("Export JSON", action: export)
                 Button("Sign Out") {
@@ -138,6 +158,18 @@ struct PopoverSettingsSection: View {
                 }
             }
             diagnostics
+            Divider()
+            HStack {
+                Spacer(minLength: 0)
+                Button("Quit") {
+                    NSApplication.shared.terminate(nil)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .onAppear {
+            launchesAtLogin = loginItems.isEnabled
         }
     }
 
@@ -208,6 +240,17 @@ struct PopoverSettingsSection: View {
         Binding(
             get: { model.prefersCompact },
             set: { model.setPrefersCompact($0) }
+        )
+    }
+
+    private var launchAtLoginBinding: Binding<Bool> {
+        Binding(
+            get: { launchesAtLogin },
+            set: { requested in
+                let result = LoginItemController.apply(turningOn: requested, to: loginItems)
+                launchesAtLogin = result.isOn
+                loginItemNote = result.note
+            }
         )
     }
 
