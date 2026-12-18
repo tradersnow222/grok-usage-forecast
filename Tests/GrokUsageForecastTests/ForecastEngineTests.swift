@@ -103,7 +103,8 @@ final class ForecastEngineTests: XCTestCase {
             cycle: cycle,
             now: now
         )
-        XCTAssertEqual(forecast.resetCountdownText, "6h 49m before reset")
+        XCTAssertEqual(forecast.resetCountdownText, "6h 49m")
+        XCTAssertFalse(forecast.resetCountdownText.contains("before reset"))
         XCTAssertEqual(
             forecast.projectedFinishText,
             "Projected \(Int(forecast.projectedPercentAtReset.rounded()))% by Thu 6:09 AM"

@@ -18,6 +18,7 @@
 		B30000000000000000000009 /* MenuBarLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000009 /* MenuBarLabel.swift */; };
 		B3000000000000000000000A /* ForecastPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000A /* ForecastPopoverView.swift */; };
 		B3000000000000000000000B /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000B /* SparklineView.swift */; };
+		B30000000000000000000015 /* PopoverChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000015 /* PopoverChrome.swift */; };
 		B3000000000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000C /* Assets.xcassets */; };
 		B30000000000000000000010 /* OAuthPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* OAuthPopup.swift */; };
 		B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000013 /* UsageForecastModel+Store.swift */; };
@@ -47,6 +48,7 @@
 		B20000000000000000000009 /* MenuBarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabel.swift; sourceTree = "<group>"; };
 		B2000000000000000000000A /* ForecastPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastPopoverView.swift; sourceTree = "<group>"; };
 		B2000000000000000000000B /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
+		B20000000000000000000015 /* PopoverChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverChrome.swift; sourceTree = "<group>"; };
 		B20000000000000000000010 /* OAuthPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthPopup.swift; sourceTree = "<group>"; };
 		B20000000000000000000013 /* UsageForecastModel+Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UsageForecastModel+Store.swift"; sourceTree = "<group>"; };
 		C1000000000000000000000A /* GrokUsageForecastWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GrokUsageForecastWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -185,6 +187,7 @@
 			children = (
 				B2000000000000000000000A /* ForecastPopoverView.swift */,
 				B20000000000000000000009 /* MenuBarLabel.swift */,
+				B20000000000000000000015 /* PopoverChrome.swift */,
 				B2000000000000000000000B /* SparklineView.swift */,
 			);
 			path = Views;
@@ -329,6 +332,7 @@
 				B30000000000000000000009 /* MenuBarLabel.swift in Sources */,
 				B3000000000000000000000A /* ForecastPopoverView.swift in Sources */,
 				B3000000000000000000000B /* SparklineView.swift in Sources */,
+				B30000000000000000000015 /* PopoverChrome.swift in Sources */,
 				B30000000000000000000010 /* OAuthPopup.swift in Sources */,
 				B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */,
 				B30000000000000000000014 /* DashboardSession+Poll.swift in Sources */,
@@ -415,7 +419,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
@@ -425,7 +429,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).grok-usage-forecast";
 				PRODUCT_MODULE_NAME = GrokUsageForecastApp;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -446,7 +450,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = NO;
@@ -456,7 +460,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).grok-usage-forecast";
 				PRODUCT_MODULE_NAME = GrokUsageForecastApp;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -475,7 +479,7 @@
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -486,7 +490,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).grok-usage-forecast.widget";
 				PRODUCT_MODULE_NAME = GrokUsageForecastWidget;
 				PRODUCT_NAME = GrokUsageForecastWidget;
@@ -507,7 +511,7 @@
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -518,7 +522,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).grok-usage-forecast.widget";
 				PRODUCT_MODULE_NAME = GrokUsageForecastWidget;
 				PRODUCT_NAME = GrokUsageForecastWidget;
