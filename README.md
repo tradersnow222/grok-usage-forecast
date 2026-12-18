@@ -26,7 +26,7 @@
 
 Optional: click the gear icon and turn on **Launch at Login** so it opens when you start your Mac.
 
-*Using Grok Bot? Paste this repo link into your bot to customize or build it from source.*
+*Using Grok Bot to install? Paste this repo link into your bot to customize or build it from source.*
 
 ## What You Get
 
