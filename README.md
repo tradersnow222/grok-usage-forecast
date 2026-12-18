@@ -2,7 +2,7 @@
 
 <h1>Grok Usage Forecast</h1>
 
-<p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It shows how fast you are using it and tells you the exact day it will run out, so you never get surprised.</p>
+<p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It calculates your current rate of usage burn and lets you know when you're most likely to run out, so you never get surprised.</p>
 
 <p>
 <a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest"><img src="https://img.shields.io/github/v/release/tradersnow222/grok-usage-forecast?label=Latest%20Release" alt="Latest Release" /></a>
@@ -21,30 +21,30 @@
 
 ## How to Install
 
-1. Click **Download for macOS** above to get the `.dmg` file.
-2. Double-click the file and drag **Grok Usage Forecast** into your **Applications** folder.
-3. Open it from **Applications** and look for the small gauge icon in your Mac's top menu bar.
-4. Click the icon and sign in to your Grok account. Your weekly usage shows up right away.
-5. Optional: click the gear icon and turn on **Launch at Login** so it starts automatically.
+1. Download and open the `.dmg`.
+2. Drag **Grok Usage Forecast** into **Applications**.
+3. Open it and click the gauge icon in your menu bar.
+4. Sign in to your Grok account.
+
+Optional: click the gear icon and turn on **Launch at Login** so it opens when you start your Mac.
 
 ## What You Get
 
-- **Live Menu Bar Tracker:** See your percent used and the day your limit will run out right at the top of your Mac.
-- **Simple Color Status:** Green (**On Track**), yellow (**Watch**), or red (**At Risk**) tells you at a glance if you are using Grok too fast.
-- **Daily Pace Goal:** Shows the exact daily percent to stay under so your usage lasts until your weekly reset.
-- **Weekly Usage Chart:** See how your usage added up day by day over the week.
-- **Desktop Widget:** Pin a live usage card right on your Mac desktop. Just right-click your desktop, choose **Edit Widgets**, search **Grok Usage Forecast**, and drag it where you want it.
+- **Live Menu Bar Tracker:** See your percent used and the day you'll run out, right in your menu bar.
+- **Color Status:** Green (**On Track**), yellow (**Watch**), or red (**At Risk**) shows you if you're using Grok too fast.
+- **Daily Pace Goal:** See the daily percent to stay under so your usage lasts until your weekly reset.
+- **Weekly Usage Chart:** See how your usage adds up day by day.
+- **Desktop Widget:** Keep a live usage card on your desktop. Right-click your desktop, choose **Edit Widgets**, and drag **Grok Usage Forecast** where you want it.
 
 ## Privacy & Security
 
-Grok Usage Forecast runs 100% on your Mac.
-
-- **No outside servers:** Nothing is sent anywhere else.
-- **No tracking:** There is no tracking or telemetry.
-- **No Keychain popups:** You will not see Keychain password prompts.
-- **No Full Disk Access:** It never asks for Full Disk Access.
-- **No reading your browser cookies:** Sign-in happens in its own private window inside the app.
-- **Your data stays on your Mac:** It is saved locally in `~/Library/Application Support/grok-usage-forecast/`.
+- **Everything stays on your Mac.**
+- **No outside servers.**
+- **No tracking.**
+- **No Keychain popups.**
+- **No Full Disk Access.**
+- **No reading your browser cookies.**
+- **Your data stays local** in `~/Library/Application Support/grok-usage-forecast/`.
 
 <details>
 <summary>Build from source (developers)</summary>
