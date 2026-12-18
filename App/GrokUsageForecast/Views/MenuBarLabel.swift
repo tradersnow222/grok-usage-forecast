@@ -6,10 +6,16 @@ struct MenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let band = model.paceBand {
-                Image(systemName: "circle.fill")
-                    .font(.system(size: 6))
-                    .foregroundStyle(Self.color(for: band))
+            if model.isSignedIn {
+                if let band = model.paceBand {
+                    Image(systemName: "circle.fill")
+                        .font(.system(size: 6))
+                        .foregroundStyle(Self.color(for: band))
+                        .accessibilityHidden(true)
+                }
+            } else {
+                Image(systemName: MenuBarCopy.signedOutSymbol)
+                    .font(.system(size: 14, weight: .medium))
                     .accessibilityHidden(true)
             }
             Text(model.menuText)

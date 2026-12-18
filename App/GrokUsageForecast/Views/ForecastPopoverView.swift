@@ -68,11 +68,54 @@ struct ForecastPopoverView: View {
                 )
             }
         } else if model.isSignedIn {
-            Text("Syncing reset window...")
-                .font(.title3)
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text(WelcomeCopy.syncingUsage)
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            welcomeCard
+        }
+    }
+
+    private var welcomeCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(WelcomeCopy.title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text(WelcomeCopy.subtitle)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(WelcomeCopy.bullets, id: \.text) { bullet in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: bullet.symbol)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                            .accessibilityHidden(true)
+                        Text(bullet.text)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Button {
+                model.signIn()
+            } label: {
+                Text(WelcomeCopy.signInTitle)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func summaryCard(_ used: Double) -> some View {
@@ -168,11 +211,13 @@ struct ForecastPopoverView: View {
     }
 
     private var currentNotice: PopoverNotice? {
-        PopoverCopy.notice(
+        let notice = PopoverCopy.notice(
             isSignedIn: model.isSignedIn,
             outcome: model.diagnostic.outcome,
             httpStatus: model.diagnostic.httpStatus
         )
+        if notice == .signIn { return nil }
+        return notice
     }
 
     private var bandColor: Color {

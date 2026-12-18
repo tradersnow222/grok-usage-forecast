@@ -1,5 +1,6 @@
 #!/bin/bash
 # One command: Release build, Developer ID sign, notarize, staple, and DMG.
+# The disk image includes an Applications shortcut and is signed, notarized, and stapled.
 # Required: CODESIGN_IDENTITY, NOTARY_KEYCHAIN_PROFILE
 # Optional: BUNDLE_ID_PREFIX
 # Applied rule: simplicity (KISS). No secrets, team ids, or personal names.
@@ -9,7 +10,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCHEME="GrokUsageForecast"
 PROJECT="${ROOT}/App/GrokUsageForecast.xcodeproj"
-DMG_PATH="${ROOT}/grok-usage-forecast.dmg"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/grok-usage-forecast.XXXXXX")"
 
 cleanup() {
@@ -40,6 +40,22 @@ if [[ ! -d "${PROJECT}" ]]; then
   echo "error: Xcode project not found at App/GrokUsageForecast.xcodeproj" >&2
   exit 1
 fi
+
+VERSION="$(awk '
+  /^[[:space:]]*MARKETING_VERSION[[:space:]]*=/ {
+    sub(/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*/, "")
+    sub(/;.*/, "")
+    print
+    exit
+  }
+' "${PROJECT}/project.pbxproj")"
+if [[ -z "${VERSION}" ]]; then
+  echo "error: could not read MARKETING_VERSION" >&2
+  exit 1
+fi
+OUT_DIR="${ROOT}/dist"
+mkdir -p "${OUT_DIR}"
+DMG_PATH="${OUT_DIR}/Grok-Usage-Forecast-${VERSION}.dmg"
 
 DERIVED="${WORK}/DerivedData"
 xcode_args=(
@@ -148,6 +164,8 @@ xcrun notarytool submit "${ZIP_PATH}" \
 
 xcrun stapler staple "${APP_COPY}"
 
+ln -s /Applications "${STAGE}/Applications"
+
 rm -f "${DMG_PATH}"
 hdiutil create \
   -volname "Grok Usage Forecast" \
@@ -156,4 +174,13 @@ hdiutil create \
   -format UDZO \
   "${DMG_PATH}"
 
+codesign --force --timestamp --sign "${CODESIGN_IDENTITY}" "${DMG_PATH}"
+
+xcrun notarytool submit "${DMG_PATH}" \
+  --keychain-profile "${NOTARY_KEYCHAIN_PROFILE}" \
+  --wait
+
+xcrun stapler staple "${DMG_PATH}"
+
 echo "Wrote ${DMG_PATH}"
+shasum -a 256 "${DMG_PATH}"
