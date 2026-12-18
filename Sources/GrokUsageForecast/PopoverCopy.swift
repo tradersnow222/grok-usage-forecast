@@ -47,6 +47,16 @@ public enum PopoverCopy {
         "\(weekdayName(date)) \(resetDay(date))"
     }
 
+    /// Dashboard card title. `Weekly` only when the parsed window is a weekly usage cycle.
+    public static func usageHeading(isWeekly: Bool) -> String {
+        isWeekly ? "Weekly" : "Usage"
+    }
+
+    /// `Dec 17 - Dec 24`. Uses a hyphen, matching the usage page window.
+    public static func windowRange(start: Date, reset: Date) -> String {
+        "\(resetDay(start)) - \(resetDay(reset))"
+    }
+
     /// `Runs out Mon 10 PM` when usage ends before reset, otherwise `On track`.
     public static func forecastHeadline(runOutAt: Date?, band: PaceBand, percentLeft: Double) -> String {
         if ForecastDisplay.wholeNumber(percentLeft) <= 0 {

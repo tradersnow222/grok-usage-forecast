@@ -138,6 +138,18 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertFalse(line.contains("–"))
     }
 
+    func testDashboardWindowCopy() {
+        XCTAssertEqual(PopoverCopy.usageHeading(isWeekly: true), "Weekly")
+        XCTAssertEqual(PopoverCopy.usageHeading(isWeekly: false), "Usage")
+        let start = localDate(year: 2026, month: 12, day: 17, hour: 0, minute: 0)
+        let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
+        let range = PopoverCopy.windowRange(start: start, reset: reset)
+        XCTAssertEqual(range, "Dec 17 - Dec 24")
+        XCTAssertFalse(range.contains("—"))
+        XCTAssertFalse(range.contains("–"))
+        XCTAssertEqual(DashboardURL.preferredUsageURL.absoluteString, "https://grok.com/dashboard/usage")
+    }
+
     func testInsightDoesNotClaimOnTrackWhenExhausted() {
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0),
