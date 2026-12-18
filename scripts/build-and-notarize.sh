@@ -68,6 +68,18 @@ mkdir -p "${STAGE}"
 cp -R "${APP}" "${STAGE}/"
 APP_COPY="${STAGE}/$(basename "${APP}")"
 
+# Sign nested app extensions before the host bundle.
+shopt -s nullglob
+for plugin in "${APP_COPY}/Contents/PlugIns/"*.appex; do
+  codesign \
+    --force \
+    --sign "${CODESIGN_IDENTITY}" \
+    --options runtime \
+    --timestamp \
+    "${plugin}"
+done
+shopt -u nullglob
+
 codesign \
   --force \
   --sign "${CODESIGN_IDENTITY}" \

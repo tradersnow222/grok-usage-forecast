@@ -1,8 +1,5 @@
 import Foundation
 import GrokUsageForecast
-#if canImport(WidgetKit)
-import WidgetKit
-#endif
 
 extension UsageForecastModel {
     func applyParsed(_ dashboard: ParsedDashboard, at date: Date) {
@@ -30,11 +27,11 @@ extension UsageForecastModel {
         } else {
             cycle = nil
             lastUpdated = snapshot.recordedAt
+            snapshots.append(snapshot)
             if let retained = lastRealCycle {
-                snapshots.append(snapshot)
                 snapshots = snapshots.filter { $0.recordedAt >= retained.start }
-                persistSnapshots()
             }
+            persistSnapshots()
         }
         recompute(now: date)
         coordinator.recordSuccess()
@@ -79,10 +76,15 @@ extension UsageForecastModel {
     }
 
     func recompute(now: Date) {
-        guard isSignedIn, let cycle else {
+        defer { publishWidgetSnapshot(now: now) }
+        guard isSignedIn else {
             forecast = nil
             sparkSamples = []
-            publishWidgetSnapshot()
+            return
+        }
+        guard let cycle else {
+            forecast = nil
+            sparkSamples = latestSparkline()
             return
         }
         let samples = snapshots
@@ -93,7 +95,6 @@ extension UsageForecastModel {
         }
         guard !samples.isEmpty else {
             forecast = nil
-            publishWidgetSnapshot()
             return
         }
         let next = ForecastEngine.forecast(snapshots: samples, cycle: cycle, now: now, history: archives)
@@ -103,42 +104,16 @@ extension UsageForecastModel {
         }
         preferences.lastBand = current
         forecast = next
-        publishWidgetSnapshot()
     }
 
-    /// Point engine outputs at `WidgetForecastSnapshot.make` when that slice lands.
-    /// Until then, percent left is derived from percent used inside `make`.
-    func publishWidgetSnapshot() {
-        let snapshot: WidgetForecastSnapshot
-        if let forecast {
-            snapshot = WidgetForecastSnapshot.make(
-                isSignedIn: isSignedIn,
-                percentUsed: forecast.usagePercent,
-                projectedEndPercent: forecast.projectedPercentAtReset,
-                runOutText: forecast.runOutAt == nil ? nil : forecast.heroTitle,
-                resetText: forecast.resetCountdownText,
-                cycleKnown: cycle != nil,
-                paceBand: WidgetForecastSnapshot.paceBandToken(forecast.band),
-                sparkline: sparkSamples.map(\.percent),
-                updatedAt: lastUpdated
+    private func latestSparkline() -> [SparkSample] {
+        guard let latest = snapshots.max(by: { $0.recordedAt < $1.recordedAt }) else { return [] }
+        return [
+            SparkSample(
+                id: latest.recordedAt.timeIntervalSinceReferenceDate,
+                percent: latest.usagePercent
             )
-        } else {
-            snapshot = WidgetForecastSnapshot.make(
-                isSignedIn: isSignedIn,
-                percentUsed: nil,
-                cycleKnown: cycle != nil,
-                sparkline: sparkSamples.map(\.percent),
-                updatedAt: isSignedIn ? lastUpdated : nil
-            )
-        }
-        do {
-            try WidgetSnapshotFile.writeFromHost(snapshot, applicationSupportURL: SupportDirectory.url)
-        } catch {
-            logger.error("Could not write widget snapshot")
-        }
-        #if canImport(WidgetKit)
-        WidgetCenter.shared.reloadAllTimelines()
-        #endif
+        ]
     }
 
     static func bandKey(_ band: PaceBand) -> String {

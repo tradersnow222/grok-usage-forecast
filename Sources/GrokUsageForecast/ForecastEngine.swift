@@ -228,14 +228,17 @@ public enum ForecastEngine {
         now: Date
     ) -> Forecast {
         let compactLabel = ForecastFormatting.compactPercent(usagePercent)
+        // Menu label leads with percent left and safe daily pace.
+        let leftText = ForecastDisplay.percentLeftText(percentLeft)
+        let paceText = ForecastDisplay.safePaceText(safeDailyPacePercent)
         let menuLabel: String
         let heroTitle: String
         if let runOutAt {
             let when = ForecastFormatting.shortDayTime(runOutAt)
-            menuLabel = "\(compactLabel) · Out \(when)"
+            menuLabel = "\(leftText) · \(paceText) · Out \(when)"
             heroTitle = when
         } else {
-            menuLabel = "\(compactLabel) · On Track"
+            menuLabel = "\(leftText) · \(paceText)"
             heroTitle = "On Track"
         }
         let finishWhen = ForecastFormatting.dayTimeWithMinutes(reset)

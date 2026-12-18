@@ -69,7 +69,7 @@ final class ForecastEngineTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(forecast.compactLabel, "12%")
-        XCTAssertEqual(forecast.menuLabel, "12% · On Track")
+        XCTAssertEqual(forecast.menuLabel, "88% left · Safe pace 88.0%/day")
         XCTAssertEqual(forecast.heroTitle, "On Track")
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
@@ -79,7 +79,7 @@ final class ForecastEngineTests: XCTestCase {
         let forecast = runOutForecast(hour: 21, minute: 51, second: 44)
         XCTAssertNotNil(forecast.runOutAt)
         XCTAssertEqual(forecast.compactLabel, "84%")
-        XCTAssertEqual(forecast.menuLabel, "84% · Out \(forecast.heroTitle)")
+        XCTAssertEqual(forecast.menuLabel, "16% left · Safe pace 16.0%/day · Out \(forecast.heroTitle)")
         XCTAssertFalse(forecast.heroTitle.isEmpty)
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
@@ -89,7 +89,7 @@ final class ForecastEngineTests: XCTestCase {
         let forecast = runOutForecast(hour: 21, minute: 0, second: 0)
         XCTAssertNotNil(forecast.runOutAt)
         XCTAssertEqual(forecast.compactLabel, "84%")
-        XCTAssertEqual(forecast.menuLabel, "84% · Out \(forecast.heroTitle)")
+        XCTAssertEqual(forecast.menuLabel, "16% left · Safe pace 16.0%/day · Out \(forecast.heroTitle)")
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
@@ -121,7 +121,7 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertEqual(forecast.basis, .rollingWindow)
         XCTAssertEqual(forecast.band, .onTrack)
         XCTAssertEqual(forecast.projectedPercentAtReset, 30, accuracy: 0.000_001)
-        XCTAssertEqual(forecast.menuLabel, "30% · On Track")
+        XCTAssertEqual(forecast.menuLabel, "70% left · Safe pace 70.0%/day")
         XCTAssertNil(forecast.runOutAt)
     }
 

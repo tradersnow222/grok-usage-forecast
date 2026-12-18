@@ -1,6 +1,6 @@
 # Grok Usage Forecast
 
-Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows a short status in the menu bar.
+Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows percent left in the menu bar. The popover and the macOS widget lead with percent left and a safe daily pace.
 
 ## Install
 
@@ -50,23 +50,23 @@ Grok Usage Forecast stays on your Mac.
 
 ## How the forecast works
 
-Cycle-average velocity is usage percent divided by elapsed cycle time. That rate works from the first snapshot.
+The cycle stays empty unless the dashboard includes real billing dates, or a single reset that falls inside the next 7 days. The app does not invent a UTC calendar month.
 
-Once two or more snapshots exist, the app also computes a rolling velocity over the last 6 hours. When rolling velocity is available, it wins over the cycle average.
+Observed daily burn is shrunk toward past cycles with an exponential moving average. The first hours of a cycle get a lower weight, so a short burst does not get projected straight to the reset. With no past cycles, a neutral prior keeps that early reading from running away.
 
-The projected percent at reset sets the pace:
+A rolling window over the last 6 hours still marks the forecast basis once two snapshots exist in that window. The projected percent at reset sets the pace:
 
 - On Track: under 85.
 - Tight Pace: from 85 up to but not including 100.
 - Likely to Run Out: 100 or more.
 
-The menu shows the current percent and either `On Track` or `Out`. `Out` also includes the local day and time. Example shapes: `79% · On Track` and `79% · Out Wed 11 PM`.
+The menu bar, popover, and widget lead with percent left and the safe daily pace, for example `86% left` and `Safe pace 14.3%/day`. Compact mode shows the percent only. When the reset window is still unknown, percent left can still show from the current reading, safe pace stays hidden, and the copy is `Syncing reset window...`.
 
 ## Rate limits
 
 The default refresh interval is 5 minutes. A shorter default is not known to be safe against cursor.com rate limits. Intervals of 1 minute and 2 minutes exist, and both are opt-in.
 
-Every interval includes jitter. The app sends a conditional request when an ETag or a Last-Modified value already exists.
+Every interval includes jitter. The SPA HTML shell does not send If-None-Match, If-Modified-Since, or an ETag. A shell HTTP 304 is not treated as unchanged usage, so the live usage fetch still runs.
 
 HTTP 429 and HTTP 5xx use exponential backoff, capped at 15 minutes. The popover shows a subtle indicator while backoff is active.
 
@@ -76,8 +76,8 @@ Refresh pauses while the Mac sleeps or the screen is locked, then runs once on r
 
 - A single snapshot uses cycle-average velocity only. Rolling velocity needs two or more snapshots.
 - A projection of 85 is Tight Pace. A projection under 85 is On Track. A projection of 100 or more is Likely to Run Out.
-- The menu uses `On Track` or `Out`. Only `Out` adds the local day and time.
+- The menu bar leads with percent left and the safe daily pace. Compact mode shows the percent only.
 - 1 minute and 2 minute refresh intervals stay opt-in. The default remains 5 minutes.
-- With no stored ETag or Last-Modified value, the request is not conditional.
+- The SPA HTML shell load is never conditional, even when an ETag or Last-Modified value is stored.
 - HTTP 429 and HTTP 5xx back off up to 15 minutes instead of keeping the normal interval.
 - Sleep or a locked screen skips refresh. Wake or unlock performs one refresh.
