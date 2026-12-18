@@ -2,7 +2,7 @@
 
 <h1>Grok Usage Forecast</h1>
 
-<p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It shows how fast you are using it and tells you the exact day it will run out, so you never get surprised.</p>
+<p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It calculates your current rate of usage burn and lets you know when you're most likely to run out, so you never get surprised.</p>
 
 <p>
 <a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest"><img src="https://img.shields.io/github/v/release/tradersnow222/grok-usage-forecast?label=Latest%20Release" alt="Latest Release" /></a>
