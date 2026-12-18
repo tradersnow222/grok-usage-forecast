@@ -44,21 +44,33 @@ struct QuotaProgressBar: View {
 }
 
 struct PaceCallout: View {
-    let text: String
+    let headline: String
+    var detail: String?
     let tint: Color
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
             Circle()
                 .fill(tint)
                 .frame(width: 7, height: 7)
+                .padding(.top, 5)
                 .accessibilityHidden(true)
-            Text(text)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(headline)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -69,6 +81,7 @@ struct PaceCallout: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(tint.opacity(0.28), lineWidth: 0.5)
         )
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -78,16 +91,18 @@ struct PaceStatCell: View {
     let detail: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .center, spacing: 3) {
             Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .tracking(0.6)
                 .lineLimit(1)
+                .multilineTextAlignment(.center)
             Text(value)
                 .font(.body.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: true, vertical: false)
             if let detail {
                 Text(detail)
@@ -95,10 +110,11 @@ struct PaceStatCell: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 }
 

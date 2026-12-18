@@ -146,6 +146,14 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertFalse(line.contains("–"))
     }
 
+    func testChartHeaderCopy() {
+        XCTAssertEqual(PopoverCopy.chartTitle, "WEEKLY USAGE")
+        XCTAssertEqual(PopoverCopy.chartSubtitle, "Cumulative % used")
+        let line = "\(PopoverCopy.chartTitle) \(PopoverCopy.chartSubtitle)"
+        XCTAssertFalse(line.contains("—"))
+        XCTAssertFalse(line.contains("–"))
+    }
+
     func testChartDayTicksNeverRepeatADay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!

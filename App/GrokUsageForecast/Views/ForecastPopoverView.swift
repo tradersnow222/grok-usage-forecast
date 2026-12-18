@@ -91,12 +91,19 @@ struct ForecastPopoverView: View {
                 used: PopoverCopy.usedFraction(usagePercent: used),
                 color: bandColor
             )
-            if let calloutText {
-                PaceCallout(text: calloutText, tint: bandColor)
+            if let callout {
+                PaceCallout(headline: callout.headline, detail: callout.detail, tint: bandColor)
             }
+            // User rule: center each equal-width column. Hairline matches the chart card stroke.
             HStack(alignment: .top, spacing: 16) {
                 PaceStatCell(title: "BURN PACE", value: burnValue, detail: budgetDetail)
                 PaceStatCell(title: "RESETS", value: resetDayValue, detail: resetDetail)
+            }
+            .overlay {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 1)
+                    .padding(.vertical, 6)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,13 +193,15 @@ struct ForecastPopoverView: View {
         return PopoverCopy.budgetRateLabel(perDay: forecast.safeDailyPacePercent, mode: model.burnRateMode)
     }
 
-    private var calloutText: String? {
+    private var callout: ForecastCallout? {
         guard let forecast = model.forecast else { return nil }
-        return PopoverCopy.insightLine(
+        return PopoverCopy.forecastCallout(
             runOutAt: forecast.runOutAt,
             band: forecast.band,
             percentLeft: forecast.percentLeft,
-            reset: model.cycle?.reset
+            reset: model.cycle?.reset,
+            now: Date(),
+            mode: model.burnRateMode
         )
     }
 
