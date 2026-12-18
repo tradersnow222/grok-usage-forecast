@@ -1,5 +1,8 @@
 import Foundation
 import GrokUsageForecast
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 extension UsageForecastModel {
     func applyParsed(_ dashboard: ParsedDashboard, at date: Date) {
@@ -79,6 +82,7 @@ extension UsageForecastModel {
         guard isSignedIn, let cycle else {
             forecast = nil
             sparkSamples = []
+            publishWidgetSnapshot()
             return
         }
         let samples = snapshots
@@ -89,6 +93,7 @@ extension UsageForecastModel {
         }
         guard !samples.isEmpty else {
             forecast = nil
+            publishWidgetSnapshot()
             return
         }
         let next = ForecastEngine.forecast(snapshots: samples, cycle: cycle, now: now, history: archives)
@@ -98,6 +103,42 @@ extension UsageForecastModel {
         }
         preferences.lastBand = current
         forecast = next
+        publishWidgetSnapshot()
+    }
+
+    /// Point engine outputs at `WidgetForecastSnapshot.make` when that slice lands.
+    /// Until then, percent left is derived from percent used inside `make`.
+    func publishWidgetSnapshot() {
+        let snapshot: WidgetForecastSnapshot
+        if let forecast {
+            snapshot = WidgetForecastSnapshot.make(
+                isSignedIn: isSignedIn,
+                percentUsed: forecast.usagePercent,
+                projectedEndPercent: forecast.projectedPercentAtReset,
+                runOutText: forecast.runOutAt == nil ? nil : forecast.heroTitle,
+                resetText: forecast.resetCountdownText,
+                cycleKnown: cycle != nil,
+                paceBand: WidgetForecastSnapshot.paceBandToken(forecast.band),
+                sparkline: sparkSamples.map(\.percent),
+                updatedAt: lastUpdated
+            )
+        } else {
+            snapshot = WidgetForecastSnapshot.make(
+                isSignedIn: isSignedIn,
+                percentUsed: nil,
+                cycleKnown: cycle != nil,
+                sparkline: sparkSamples.map(\.percent),
+                updatedAt: isSignedIn ? lastUpdated : nil
+            )
+        }
+        do {
+            try WidgetSnapshotFile.writeFromHost(snapshot, applicationSupportURL: SupportDirectory.url)
+        } catch {
+            logger.error("Could not write widget snapshot")
+        }
+        #if canImport(WidgetKit)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     static func bandKey(_ band: PaceBand) -> String {

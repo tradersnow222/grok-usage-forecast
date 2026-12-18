@@ -99,15 +99,14 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
     }
 
     /// Keys and value types only. String values, including emails and tokens, are omitted.
+    /// Depth and size are capped. Map keys that are UUIDs, long hex strings, or numeric IDs are redacted.
     public static func schemaSummary(of data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
-        let parts = object.keys.sorted().map { key in
-            "\(key): \(schemaType(object[key] ?? NSNull()))"
-        }
+        let parts = schemaFields(object, depth: 1)
         guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: ", ")
+        return capped(parts.joined(separator: ", "))
     }
 
     /// Slice visible page text around the usage heading or the weekly bar.
@@ -135,22 +134,58 @@ public struct UsageLoadDiagnostic: Equatable, Sendable {
         return String(text[start...].prefix(maxLength))
     }
 
-    private static func schemaType(_ value: Any) -> String {
+    private static let schemaMaxDepth = 4
+    private static let schemaMaxKeys = 24
+    private static let schemaMaxLength = 400
+
+    private static func schemaFields(_ object: [String: Any], depth: Int) -> [String] {
+        let keys = object.keys.sorted()
+        var parts = keys.prefix(schemaMaxKeys).map { key in
+            "\(redactedSchemaKey(key)): \(schemaType(object[key] ?? NSNull(), depth: depth))"
+        }
+        if keys.count > schemaMaxKeys {
+            parts.append("...")
+        }
+        return parts
+    }
+
+    private static func schemaType(_ value: Any, depth: Int) -> String {
         if value is NSNull { return "null" }
         if value is Bool { return "bool" }
         if value is NSNumber { return "number" }
         if value is String { return "string" }
         if let array = value as? [Any] {
             guard let first = array.first else { return "array" }
-            return "array of \(schemaType(first))"
+            if depth >= schemaMaxDepth { return "array" }
+            return "array of \(schemaType(first, depth: depth + 1))"
         }
         if let object = value as? [String: Any] {
-            let parts = object.keys.sorted().map { key in
-                "\(key): \(schemaType(object[key] ?? NSNull()))"
-            }
+            if depth >= schemaMaxDepth { return "object" }
+            let parts = schemaFields(object, depth: depth + 1)
             return "{ " + parts.joined(separator: ", ") + " }"
         }
         return "unknown"
+    }
+
+    private static func capped(_ text: String) -> String {
+        guard text.count > schemaMaxLength else { return text }
+        let end = text.index(text.startIndex, offsetBy: schemaMaxLength)
+        return String(text[..<end]) + "..."
+    }
+
+    /// Whole keys that are a UUID, 16+ hex characters, or digits only.
+    private static func redactedSchemaKey(_ key: String) -> String {
+        let patterns = [
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "^[0-9a-fA-F]{16,}$",
+            "^[0-9]+$"
+        ]
+        for pattern in patterns {
+            if key.range(of: pattern, options: .regularExpression) != nil {
+                return "[id]"
+            }
+        }
+        return key
     }
 
     public static func sanitize(_ text: String) -> String {

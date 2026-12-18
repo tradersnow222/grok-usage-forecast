@@ -13,7 +13,6 @@ enum DashboardLoadFailure {
 protocol DashboardSessionDelegate: AnyObject {
     func dashboardSessionDidReachDashboard()
     func dashboardSessionDidParse(_ dashboard: ParsedDashboard, at date: Date)
-    func dashboardSessionDidConfirmUnchanged()
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure)
     func dashboardSessionDidStall()
     func dashboardSessionDidUpdateValidators(eTag: String?, lastModified: String?)
@@ -48,6 +47,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     var httpStatus: Int?
     var held = HeldUsageParse()
     var payloadSchemas: [String: String] = [:]
+    var didReloadShellAfterNotModified = false
     private var popups: [ObjectIdentifier: OAuthPopup] = [:]
 
     override init() {
@@ -83,13 +83,15 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         httpStatus = nil
         held.clear()
         payloadSchemas = [:]
+        didReloadShellAfterNotModified = false
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if let eTag, !eTag.isEmpty {
-            request.setValue(eTag, forHTTPHeaderField: "If-None-Match")
+        let headers = RefreshPolicy.spaShellConditionalHeaders(eTag: eTag, lastModified: lastModified)
+        if let match = headers["If-None-Match"], !match.isEmpty {
+            request.setValue(match, forHTTPHeaderField: "If-None-Match")
         }
-        if let lastModified, !lastModified.isEmpty {
-            request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since")
+        if let since = headers["If-Modified-Since"], !since.isEmpty {
+            request.setValue(since, forHTTPHeaderField: "If-Modified-Since")
         }
         publish("Loading")
         webView.load(request)
@@ -98,6 +100,8 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     func clearDataStore(completion: @escaping () -> Void) {
         webView.stopLoading()
         settled = true
+        held.clear()
+        payloadSchemas = [:]
         closePopups()
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
@@ -163,9 +167,23 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         let status = http.statusCode
         httpStatus = status
         if status == 304 {
-            decisionHandler(.cancel)
             publish("Not modified")
-            settleUnchanged()
+            switch RefreshPolicy.htmlShellLoad(
+                statusCode: status,
+                didReloadAfterNotModified: didReloadShellAfterNotModified
+            ) {
+            case .reloadForLiveUsage:
+                decisionHandler(.cancel)
+                didReloadShellAfterNotModified = true
+                var request = URLRequest(url: DashboardURL.entryURL)
+                request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+                webView.load(request)
+            case .failed:
+                decisionHandler(.cancel)
+                settle(.other)
+            case .fetch:
+                decisionHandler(.allow)
+            }
             return
         }
         if status == 429 {

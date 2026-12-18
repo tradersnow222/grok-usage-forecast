@@ -2,38 +2,45 @@ import XCTest
 import GrokUsageForecast
 
 final class RefreshPolicyTests: XCTestCase {
-    func testConditionalHeadersWaitForALoadedForecast() {
-        let blocked = RefreshPolicy.conditionalValidators(
-            forecastLoaded: false,
-            isManual: false,
+    func testSPAShellSendsNoConditionalHeaders() {
+        let stored = RefreshPolicy.spaShellConditionalHeaders(
             eTag: "abc",
-            lastModified: "yesterday"
+            lastModified: "Wed, 16 Dec 2026 00:00:00 GMT"
         )
-        XCTAssertNil(blocked.eTag)
-        XCTAssertNil(blocked.lastModified)
+        XCTAssertTrue(stored.isEmpty)
+        XCTAssertNil(stored["If-None-Match"])
+        XCTAssertNil(stored["If-Modified-Since"])
+        XCTAssertNil(stored["ETag"])
 
-        let manual = RefreshPolicy.conditionalValidators(
-            forecastLoaded: true,
-            isManual: true,
-            eTag: "abc",
-            lastModified: "yesterday"
-        )
-        XCTAssertNil(manual.eTag)
-        XCTAssertNil(manual.lastModified)
-
-        let scheduled = RefreshPolicy.conditionalValidators(
-            forecastLoaded: true,
-            isManual: false,
-            eTag: "abc",
-            lastModified: ""
-        )
-        XCTAssertEqual(scheduled.eTag, "abc")
-        XCTAssertNil(scheduled.lastModified)
+        for forecastLoaded in [false, true] {
+            for isManual in [false, true] {
+                let validators = RefreshPolicy.conditionalValidators(
+                    forecastLoaded: forecastLoaded,
+                    isManual: isManual,
+                    eTag: "abc",
+                    lastModified: "yesterday"
+                )
+                XCTAssertNil(validators.eTag)
+                XCTAssertNil(validators.lastModified)
+            }
+        }
     }
 
-    func testNotModifiedIsIgnoredUntilForecastExists() {
+    func testShellNotModifiedNeverFreezesUsage() {
         XCTAssertFalse(RefreshPolicy.acceptsNotModified(forecastLoaded: false))
-        XCTAssertTrue(RefreshPolicy.acceptsNotModified(forecastLoaded: true))
+        XCTAssertFalse(RefreshPolicy.acceptsNotModified(forecastLoaded: true))
+        XCTAssertEqual(
+            RefreshPolicy.htmlShellLoad(statusCode: 200, didReloadAfterNotModified: false),
+            .fetch
+        )
+        XCTAssertEqual(
+            RefreshPolicy.htmlShellLoad(statusCode: 304, didReloadAfterNotModified: false),
+            .reloadForLiveUsage
+        )
+        XCTAssertEqual(
+            RefreshPolicy.htmlShellLoad(statusCode: 304, didReloadAfterNotModified: true),
+            .failed
+        )
     }
 
     func testNetworkRefreshOnlyOnReconnect() {
