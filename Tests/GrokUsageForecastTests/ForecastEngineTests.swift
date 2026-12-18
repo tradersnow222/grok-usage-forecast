@@ -110,6 +110,20 @@ final class ForecastEngineTests: XCTestCase {
         )
     }
 
+    func testPlateauAtFullUsageStaysCritical() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cycle = CycleWindow(start: now.addingTimeInterval(-86_400), reset: now.addingTimeInterval(6 * 86_400))
+        let snapshots = [
+            UsageSnapshot(recordedAt: now.addingTimeInterval(-3600), usagePercent: 100),
+            UsageSnapshot(recordedAt: now, usagePercent: 100)
+        ]
+        let forecast = ForecastEngine.forecast(snapshots: snapshots, cycle: cycle, now: now)
+        XCTAssertEqual(forecast.percentLeft, 0, accuracy: 0.001)
+        XCTAssertEqual(forecast.basis, .rollingWindow)
+        XCTAssertEqual(forecast.band, .likelyToRunOut)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 100, accuracy: 0.001)
+    }
+
     func testNonPositiveVelocityStaysOnTrack() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cycle = CycleWindow(start: now.addingTimeInterval(-7200), reset: now.addingTimeInterval(7200))

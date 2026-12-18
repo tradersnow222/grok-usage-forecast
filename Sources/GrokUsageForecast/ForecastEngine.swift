@@ -45,7 +45,15 @@ public enum ForecastEngine {
             projectedPercentAtReset = clampProjected(usagePercent + dailyRate * remainingDays)
         }
 
-        let band: PaceBand = isFlatOrFalling ? .onTrack : paceBand(for: projectedPercentAtReset)
+        // A full allowance that has stopped moving is still critical. Flat usage under 100% stays on track.
+        let band: PaceBand
+        if isFlatOrFalling && usagePercent >= 100 {
+            band = .likelyToRunOut
+        } else if isFlatOrFalling {
+            band = .onTrack
+        } else {
+            band = paceBand(for: projectedPercentAtReset)
+        }
         let basis: VelocityBasis = hasRollingWindow ? .rollingWindow : .cycleAverage
         let level = confidence(elapsed: elapsed, cycleLength: cycleLength, hasHistory: !history.isEmpty)
         let bounds = projectionBounds(projectedPercentAtReset, confidence: level)

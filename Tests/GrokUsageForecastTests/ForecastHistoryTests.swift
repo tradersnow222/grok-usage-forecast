@@ -42,8 +42,17 @@ final class ForecastHistoryTests: XCTestCase {
         let startOnly = now.addingTimeInterval(-86_400)
         XCTAssertNil(CycleWindow.resolve(start: startOnly, reset: nil, now: now))
 
-        let farReset = now.addingTimeInterval(12 * 86_400)
-        XCTAssertNil(CycleWindow.resolve(start: nil, reset: farReset, now: now))
+        let beyondARollingMonth = now.addingTimeInterval(40 * 86_400)
+        XCTAssertNil(CycleWindow.resolve(start: nil, reset: beyondARollingMonth, now: now))
+    }
+
+    func testRollingMonthUsesTheParsedReset() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 15))!
+        let reset = now.addingTimeInterval(12 * 86_400)
+        let window = CycleWindow.resolve(start: nil, reset: reset, now: now)
+        XCTAssertEqual(window, CycleWindow(start: reset.addingTimeInterval(-31 * 86_400), reset: reset))
     }
 
     func testWeeklyResetWithinSevenDays() {

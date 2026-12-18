@@ -36,7 +36,7 @@ struct ForecastPopoverView: View {
     @ViewBuilder
     private var signedInContent: some View {
         hero
-        if !model.sparkSamples.isEmpty {
+        if model.sparkSamples.count >= 2 {
             SparklineView(samples: model.sparkSamples)
         }
         if model.showsDiagnostic {

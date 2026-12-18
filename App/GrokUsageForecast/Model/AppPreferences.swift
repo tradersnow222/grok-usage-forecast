@@ -15,6 +15,7 @@ struct AppPreferences {
         static let lastBand = "grok-usage-forecast.last-band"
         static let eTag = "grok-usage-forecast.etag"
         static let lastModified = "grok-usage-forecast.last-modified"
+        static let resolvedDashboard = "grok-usage-forecast.resolved-dashboard"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -72,6 +73,15 @@ struct AppPreferences {
     var lastModified: String? {
         get { defaults.string(forKey: Key.lastModified) }
         set { store(newValue, forKey: Key.lastModified) }
+    }
+
+    /// Last dashboard page that finished loading. Nil after sign-out, so the next load uses the cursor.com entry URL.
+    var resolvedDashboardURL: URL? {
+        get {
+            guard let raw = defaults.string(forKey: Key.resolvedDashboard), !raw.isEmpty else { return nil }
+            return URL(string: raw)
+        }
+        set { store(newValue?.absoluteString, forKey: Key.resolvedDashboard) }
     }
 
     private func date(forKey key: String) -> Date? {

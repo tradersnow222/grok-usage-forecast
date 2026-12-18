@@ -16,6 +16,8 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
         window.initialFirstResponder = webView
         self.window = window
         self.webView = webView
+        // Keep the web view in an ordered window so background redirects are not suspended.
+        park()
     }
 
     func show() {
@@ -25,6 +27,9 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
             NSApp.setActivationPolicy(.regular)
             didPromote = true
         }
+        window.ignoresMouseEvents = false
+        window.alphaValue = 1
+        window.setContentSize(NSSize(width: 960, height: 720))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -35,15 +40,24 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
 
     func close() {
         onClose?()
-        window?.orderOut(nil)
+        park()
         restorePolicy()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         onClose?()
-        sender.orderOut(nil)
+        park()
         restorePolicy()
         return false
+    }
+
+    /// Ordered in, off screen, full size. orderOut suspends the hidden WKWebView and stalls SSO redirects.
+    private func park() {
+        guard let window else { return }
+        window.ignoresMouseEvents = true
+        window.alphaValue = 0
+        window.setFrame(NSRect(x: -3200, y: -3200, width: 960, height: 720), display: false)
+        window.orderFrontRegardless()
     }
 
     private func restorePolicy() {

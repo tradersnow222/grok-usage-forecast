@@ -111,6 +111,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         preferences.isSignedIn = false
         preferences.eTag = nil
         preferences.lastModified = nil
+        preferences.resolvedDashboardURL = nil
         coordinator.restoreValidators(eTag: nil, lastModified: nil)
         coordinator.stop()
         forecast = nil
@@ -151,6 +152,11 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             logger.error("Could not export usage")
             return nil
         }
+    }
+
+    func dashboardSessionDidResolveDashboard(_ url: URL) {
+        guard acceptsDashboard else { return }
+        preferences.resolvedDashboardURL = url
     }
 
     func dashboardSessionDidReachDashboard() {
@@ -250,7 +256,11 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             lastModified: coordinator.lastModified
         )
         isRefreshing = true
-        session.load(eTag: validators.eTag, lastModified: validators.lastModified)
+        session.load(
+            eTag: validators.eTag,
+            lastModified: validators.lastModified,
+            rememberedDashboard: preferences.resolvedDashboardURL
+        )
     }
 
     private func logDiagnostic() {
