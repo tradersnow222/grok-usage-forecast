@@ -6,42 +6,40 @@ extension UsageForecastModel {
         isRefreshing = false
         isSignedIn = true
         preferences.isSignedIn = true
+        let snapshot = UsageSnapshot(recordedAt: date, usagePercent: dashboard.usagePercent)
         let window = resolvedCycle(dashboard, now: date)
-        cycle = window
-        preferences.cycleStart = window.start
-        preferences.cycleReset = window.reset
-        remember(
-            UsageSnapshot(recordedAt: date, usagePercent: dashboard.usagePercent),
-            cycle: window
-        )
+        if let window {
+            let updated = SnapshotHistory.transition(
+                snapshots: snapshots,
+                archives: archives,
+                from: lastRealCycle,
+                to: window,
+                appending: snapshot
+            )
+            snapshots = updated.snapshots
+            archives = updated.archives
+            cycle = window
+            lastRealCycle = window
+            preferences.cycleStart = window.start
+            preferences.cycleReset = window.reset
+            lastUpdated = snapshot.recordedAt
+            persistHistory()
+        } else {
+            cycle = nil
+            lastUpdated = snapshot.recordedAt
+            if let retained = lastRealCycle {
+                snapshots.append(snapshot)
+                snapshots = snapshots.filter { $0.recordedAt >= retained.start }
+                persistSnapshots()
+            }
+        }
         recompute(now: date)
         coordinator.recordSuccess()
     }
 
-    func resolvedCycle(_ dashboard: ParsedDashboard, now: Date) -> CycleWindow {
-        if let start = dashboard.cycleStart, let reset = dashboard.cycleReset, reset > start {
-            return CycleWindow(start: start, reset: reset)
-        }
-        if let reset = dashboard.cycleReset {
-            let start = dashboard.cycleStart ?? min(now, reset.addingTimeInterval(-30 * 86_400))
-            if reset > start {
-                return CycleWindow(start: start, reset: reset)
-            }
-        }
-        if let start = dashboard.cycleStart {
-            let reset = start.addingTimeInterval(30 * 86_400)
-            if reset > start {
-                return CycleWindow(start: start, reset: reset)
-            }
-        }
-        if let cycle, cycle.reset > cycle.start {
-            return cycle
-        }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? TimeZone.current
-        let start = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
-        let reset = calendar.date(byAdding: .month, value: 1, to: start) ?? now.addingTimeInterval(30 * 86_400)
-        return CycleWindow(start: start, reset: reset)
+    /// Nil when the payload has no billing window and no weekly reset inside 7 days.
+    func resolvedCycle(_ dashboard: ParsedDashboard, now: Date) -> CycleWindow? {
+        CycleWindow.resolve(start: dashboard.cycleStart, reset: dashboard.cycleReset, now: now)
     }
 
     func loadSnapshots() {
@@ -52,12 +50,24 @@ extension UsageForecastModel {
             snapshots = []
             logger.error("Could not load usage snapshots")
         }
+        do {
+            archives = try store.loadCycleArchives()
+        } catch {
+            archives = []
+            logger.error("Could not load cycle history")
+        }
     }
 
-    func remember(_ snapshot: UsageSnapshot, cycle: CycleWindow) {
-        snapshots.append(snapshot)
-        snapshots = snapshots.filter { $0.recordedAt >= cycle.start }
-        lastUpdated = snapshot.recordedAt
+    private func persistHistory() {
+        do {
+            try store.saveSnapshots(snapshots)
+            try store.saveCycleArchives(archives)
+        } catch {
+            logger.error("Could not save usage snapshots")
+        }
+    }
+
+    private func persistSnapshots() {
         do {
             try store.saveSnapshots(snapshots)
         } catch {
@@ -81,7 +91,7 @@ extension UsageForecastModel {
             forecast = nil
             return
         }
-        let next = ForecastEngine.forecast(snapshots: samples, cycle: cycle, now: now)
+        let next = ForecastEngine.forecast(snapshots: samples, cycle: cycle, now: now, history: archives)
         let current = Self.bandKey(next.band)
         if current == "likelyToRunOut", preferences.lastBand != "likelyToRunOut" {
             notifier.notifyLikelyToRunOut(runOutAt: next.runOutAt)
