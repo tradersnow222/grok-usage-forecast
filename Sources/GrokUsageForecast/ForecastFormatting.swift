@@ -1,6 +1,56 @@
 import Foundation
 
 enum ForecastFormatting {
+    static func labeled(
+        usagePercent: Double,
+        percentLeft: Double,
+        safeDailyPacePercent: Double,
+        dailyBurnPercent: Double,
+        burnReady: Bool,
+        band: PaceBand,
+        basis: VelocityBasis,
+        projectedPercentAtReset: Double,
+        confidence: ForecastConfidence,
+        lowerBoundPercent: Double,
+        upperBoundPercent: Double,
+        runOutAt: Date?,
+        reset: Date,
+        now: Date
+    ) -> Forecast {
+        let menuLabel = MenuBarCopy.menuLabel(
+            usagePercent: usagePercent,
+            band: band,
+            runOutAt: runOutAt,
+            now: now,
+            burnPerDay: dailyBurnPercent,
+            burnReady: burnReady,
+            mode: .perDay
+        )
+        let heroTitle = runOutAt.map(shortDayTime) ?? "On Track"
+        let finishWhen = dayTimeWithMinutes(reset)
+        let projectedFinishText = "Projected \(roundedPercent(projectedPercentAtReset))% by \(finishWhen)"
+        let resetCountdownText = countdown(from: now, until: reset)
+        return Forecast(
+            usagePercent: usagePercent,
+            percentLeft: percentLeft,
+            safeDailyPacePercent: safeDailyPacePercent,
+            dailyBurnPercent: dailyBurnPercent,
+            burnReady: burnReady,
+            band: band,
+            basis: basis,
+            projectedPercentAtReset: projectedPercentAtReset,
+            confidence: confidence,
+            lowerBoundPercent: lowerBoundPercent,
+            upperBoundPercent: upperBoundPercent,
+            runOutAt: runOutAt,
+            menuLabel: menuLabel,
+            compactLabel: ForecastDisplay.compactMenuLabel(usagePercent),
+            heroTitle: heroTitle,
+            projectedFinishText: projectedFinishText,
+            resetCountdownText: resetCountdownText
+        )
+    }
+
     static func roundedPercent(_ value: Double) -> Int {
         Int(value.rounded())
     }

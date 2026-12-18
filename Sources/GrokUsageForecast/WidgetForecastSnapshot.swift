@@ -20,6 +20,10 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
     public var paceBand: String?
     public var sparkline: [Double]
     public var updatedAt: Date?
+    public var percentUsed: Double?
+    public var dailyBurnPercent: Double?
+    public var burnReady: Bool
+    public var burnRateMode: String
 
     public init(
         state: String,
@@ -34,7 +38,11 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
         cycleKnown: Bool,
         paceBand: String?,
         sparkline: [Double],
-        updatedAt: Date?
+        updatedAt: Date?,
+        percentUsed: Double? = nil,
+        dailyBurnPercent: Double? = nil,
+        burnReady: Bool = false,
+        burnRateMode: String = BurnRateDisplayMode.perDay.rawValue
     ) {
         self.state = state
         self.percentLeft = percentLeft
@@ -49,6 +57,10 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
         self.paceBand = paceBand
         self.sparkline = sparkline
         self.updatedAt = updatedAt
+        self.percentUsed = percentUsed
+        self.dailyBurnPercent = dailyBurnPercent
+        self.burnReady = burnReady
+        self.burnRateMode = burnRateMode
     }
 
     public static let syncing = WidgetForecastSnapshot(
@@ -80,7 +92,11 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
         cycleKnown: true,
         paceBand: "safe",
         sparkline: [4, 8, 11, 14],
-        updatedAt: nil
+        updatedAt: nil,
+        percentUsed: 14,
+        dailyBurnPercent: 4.2,
+        burnReady: true,
+        burnRateMode: BurnRateDisplayMode.perDay.rawValue
     )
 
     /// One builder the host can call. Pass engine `percentLeft` and `safeDailyPacePercent` when they exist.
@@ -120,6 +136,7 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
         }
         let left = percentLeft ?? percentUsed.map(Self.percentLeft(fromUsed:))
         let ready = left != nil || percentUsed != nil
+        let used = ForecastDisplay.usedPercent(usagePercent: percentUsed, percentLeft: left)
         return WidgetForecastSnapshot(
             state: ready ? stateReady : stateSyncing,
             percentLeft: left,
@@ -133,7 +150,8 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
             cycleKnown: cycleKnown,
             paceBand: paceBand,
             sparkline: sparkline,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            percentUsed: isSignedIn ? used : nil
         )
     }
 
@@ -166,6 +184,57 @@ public struct WidgetForecastSnapshot: Codable, Equatable, Sendable {
             return date
         }
         return try decoder.decode(WidgetForecastSnapshot.self, from: data)
+    }
+}
+
+extension WidgetForecastSnapshot {
+    private enum CodingKeys: String, CodingKey {
+        case state, percentLeft, safeDailyPacePercent, projectedEndPercent, confidence
+        case lowerBoundPercent, upperBoundPercent, runOutText, resetText, cycleKnown
+        case paceBand, sparkline, updatedAt, percentUsed, dailyBurnPercent, burnReady, burnRateMode
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        state = try container.decode(String.self, forKey: .state)
+        percentLeft = try container.decodeIfPresent(Double.self, forKey: .percentLeft)
+        safeDailyPacePercent = try container.decodeIfPresent(Double.self, forKey: .safeDailyPacePercent)
+        projectedEndPercent = try container.decodeIfPresent(Double.self, forKey: .projectedEndPercent)
+        confidence = try container.decodeIfPresent(String.self, forKey: .confidence)
+        lowerBoundPercent = try container.decodeIfPresent(Double.self, forKey: .lowerBoundPercent)
+        upperBoundPercent = try container.decodeIfPresent(Double.self, forKey: .upperBoundPercent)
+        runOutText = try container.decodeIfPresent(String.self, forKey: .runOutText)
+        resetText = try container.decodeIfPresent(String.self, forKey: .resetText)
+        cycleKnown = try container.decodeIfPresent(Bool.self, forKey: .cycleKnown) ?? false
+        paceBand = try container.decodeIfPresent(String.self, forKey: .paceBand)
+        sparkline = try container.decodeIfPresent([Double].self, forKey: .sparkline) ?? []
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+        percentUsed = try container.decodeIfPresent(Double.self, forKey: .percentUsed)
+        dailyBurnPercent = try container.decodeIfPresent(Double.self, forKey: .dailyBurnPercent)
+        burnReady = try container.decodeIfPresent(Bool.self, forKey: .burnReady) ?? false
+        burnRateMode = try container.decodeIfPresent(String.self, forKey: .burnRateMode)
+            ?? BurnRateDisplayMode.perDay.rawValue
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(state, forKey: .state)
+        try container.encodeIfPresent(percentLeft, forKey: .percentLeft)
+        try container.encodeIfPresent(safeDailyPacePercent, forKey: .safeDailyPacePercent)
+        try container.encodeIfPresent(projectedEndPercent, forKey: .projectedEndPercent)
+        try container.encodeIfPresent(confidence, forKey: .confidence)
+        try container.encodeIfPresent(lowerBoundPercent, forKey: .lowerBoundPercent)
+        try container.encodeIfPresent(upperBoundPercent, forKey: .upperBoundPercent)
+        try container.encodeIfPresent(runOutText, forKey: .runOutText)
+        try container.encodeIfPresent(resetText, forKey: .resetText)
+        try container.encode(cycleKnown, forKey: .cycleKnown)
+        try container.encodeIfPresent(paceBand, forKey: .paceBand)
+        try container.encode(sparkline, forKey: .sparkline)
+        try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(percentUsed, forKey: .percentUsed)
+        try container.encodeIfPresent(dailyBurnPercent, forKey: .dailyBurnPercent)
+        try container.encode(burnReady, forKey: .burnReady)
+        try container.encode(burnRateMode, forKey: .burnRateMode)
     }
 }
 

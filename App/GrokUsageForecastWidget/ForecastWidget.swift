@@ -34,7 +34,7 @@ struct ForecastWidget: Widget {
             ForecastWidgetView(entry: entry)
         }
         .configurationDisplayName(AppBranding.displayName)
-        .description("Percent left and a safe daily pace.")
+        .description("Percent used and the burn rate.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

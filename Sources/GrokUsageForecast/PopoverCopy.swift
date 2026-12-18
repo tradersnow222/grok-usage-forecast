@@ -85,11 +85,29 @@ public enum PopoverCopy {
         return String(format: "%@ %d:%02d %@", weekday, hour12, minute, suffix)
     }
 
-    /// `Burn ~18%/d · Budget 13%/d`, or `Budget 13%/d` while burn is still warming up.
-    public static func burnBudgetLine(burnPerDay: Double, budgetPerDay: Double, burnReady: Bool) -> String {
-        let budget = "Budget \(ForecastDisplay.wholeNumber(budgetPerDay))%/d"
-        guard burnReady, burnPerDay.isFinite, burnPerDay > 0 else { return budget }
-        return "Burn ~\(ForecastDisplay.wholeNumber(burnPerDay))%/d · \(budget)"
+    /// `/day` and run-out: `Burn ~18%/d · Budget 13%/d`.
+    /// `/hr`: `Burn ~0.8%/hr · Budget 0.5%/hr`.
+    /// Budget only, while burn is still warming up.
+    public static func burnBudgetLine(
+        burnPerDay: Double,
+        budgetPerDay: Double,
+        burnReady: Bool,
+        mode: BurnRateDisplayMode = .perDay
+    ) -> String {
+        let hourly = mode == .perHour
+        let unit = hourly ? "/hr" : "/d"
+        let burn = hourly ? burnPerDay / 24 : burnPerDay
+        let budgetValue = hourly ? budgetPerDay / 24 : budgetPerDay
+        let budget = "Budget \(rateText(budgetValue, hourly: hourly))%\(unit)"
+        guard burnReady, burn.isFinite, burn > 0 else { return budget }
+        return "Burn ~\(rateText(burn, hourly: hourly))%\(unit) · \(budget)"
+    }
+
+    private static func rateText(_ value: Double, hourly: Bool) -> String {
+        if hourly {
+            return ForecastDisplay.rateNumber(value)
+        }
+        return String(ForecastDisplay.wholeNumber(value))
     }
 
     public static func dailyPaceText(_ pace: Double) -> String {
@@ -99,7 +117,7 @@ public enum PopoverCopy {
     public static func statusLabel(for band: PaceBand?) -> String {
         switch band {
         case .onTrack:
-            return "Safe"
+            return "On Track"
         case .tightPace:
             return "Watch"
         case .likelyToRunOut:
@@ -145,13 +163,27 @@ public enum PopoverCopy {
         return min(1, max(0, percentLeft / 100))
     }
 
+    /// Percent used as a 0...1 fill, left to right. Values outside 0...100 clamp.
+    public static func usedFraction(usagePercent: Double) -> Double {
+        guard usagePercent.isFinite else { return 0 }
+        return min(1, max(0, usagePercent / 100))
+    }
+
     /// Share of the billing cycle still ahead, clamped to 0...1.
-    /// A tick at this fraction sits under the remaining-quota bar.
     public static func cycleRemainingFraction(now: Date, start: Date, reset: Date) -> Double {
         let total = reset.timeIntervalSince(start)
         guard total > 0 else { return 0 }
         let remaining = reset.timeIntervalSince(now)
         return min(1, max(0, remaining / total))
+    }
+
+    /// Elapsed share of the billing cycle, clamped to 0...1.
+    /// The progress tick sits at this fraction so cycle time also moves left to right.
+    public static func cycleElapsedFraction(now: Date, start: Date, reset: Date) -> Double {
+        let total = reset.timeIntervalSince(start)
+        guard total > 0 else { return 0 }
+        let elapsed = now.timeIntervalSince(start)
+        return min(1, max(0, elapsed / total))
     }
 
     /// Main-view warning only when the user would otherwise be stuck.

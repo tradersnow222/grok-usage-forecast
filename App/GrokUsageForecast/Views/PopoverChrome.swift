@@ -21,14 +21,14 @@ enum PaceTint {
 }
 
 struct QuotaProgressBar: View {
-    let remaining: Double
-    let cycleRemaining: Double?
+    let used: Double
+    let cycleElapsed: Double?
     let color: Color
 
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            let fillWidth = width * CGFloat(min(max(remaining, 0), 1))
+            let fillWidth = width * CGFloat(min(max(used, 0), 1))
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Color.primary.opacity(0.10))
@@ -38,14 +38,14 @@ struct QuotaProgressBar: View {
                         .fill(color)
                         .frame(width: fillWidth, height: 6)
                 }
-                if let cycleRemaining {
-                    tick(at: width * CGFloat(cycleRemaining), width: width)
+                if let cycleElapsed {
+                    tick(at: width * CGFloat(cycleElapsed), width: width)
                 }
             }
             .frame(width: width, height: geometry.size.height, alignment: .center)
         }
         .frame(height: 12)
-        .accessibilityLabel("Remaining quota")
+        .accessibilityLabel("Percent used")
     }
 
     private func tick(at x: CGFloat, width: CGFloat) -> some View {
@@ -66,6 +66,7 @@ struct PopoverSettingsSection: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             intervalPicker
+            burnPicker
             Toggle("Compact menu bar", isOn: compactBinding)
                 .font(.body)
             HStack {
@@ -95,6 +96,22 @@ struct PopoverSettingsSection: View {
         }
     }
 
+    private var burnPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Burn Rate")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Picker("Burn Rate", selection: burnBinding) {
+                ForEach(BurnRateDisplayMode.allCases, id: \.self) { mode in
+                    Text(mode.segmentTitle).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Burn rate")
+        }
+    }
+
     private var diagnostics: some View {
         DisclosureGroup("Diagnostics") {
             VStack(alignment: .leading, spacing: 8) {
@@ -115,6 +132,13 @@ struct PopoverSettingsSection: View {
         Binding(
             get: { model.intervalRaw },
             set: { model.setIntervalRaw($0) }
+        )
+    }
+
+    private var burnBinding: Binding<BurnRateDisplayMode> {
+        Binding(
+            get: { model.burnRateMode },
+            set: { model.setBurnRateMode($0) }
         )
     }
 

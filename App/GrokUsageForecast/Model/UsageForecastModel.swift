@@ -13,6 +13,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     @Published internal(set) var sparkSamples: [SparkSample] = []
     @Published private(set) var intervalRaw: Int
     @Published private(set) var prefersCompact: Bool
+    @Published private(set) var burnRateMode: BurnRateDisplayMode
     @Published private(set) var diagnostic = UsageLoadDiagnostic()
 
     var preferences: AppPreferences
@@ -33,6 +34,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         self.preferences = preferences
         intervalRaw = preferences.intervalRaw
         prefersCompact = preferences.prefersCompact
+        burnRateMode = preferences.burnRateMode
         isSignedIn = preferences.isSignedIn
         try? FileManager.default.createDirectory(
             at: SupportDirectory.url,
@@ -47,23 +49,33 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     }
 
     var menuText: String {
-        guard isSignedIn, let percentLeftValue else { return "Usage" }
+        guard isSignedIn, let usagePercentValue else { return "Usage" }
         if prefersCompact {
-            return ForecastDisplay.compactMenuLabel(percentLeftValue)
+            return ForecastDisplay.compactMenuLabel(usagePercentValue)
         }
-        if let forecast {
-            return forecast.menuLabel
-        }
-        return "\(ForecastDisplay.wholeNumber(percentLeftValue))% left"
+        return fullMenuLabel
     }
 
     var tooltip: String {
         guard isSignedIn else { return AppBranding.displayName }
-        if let forecast {
-            return "\(AppBranding.displayName). \(forecast.menuLabel)"
+        guard usagePercentValue != nil else { return AppBranding.displayName }
+        return "\(AppBranding.displayName). \(fullMenuLabel)"
+    }
+
+    private var fullMenuLabel: String {
+        guard let usage = usagePercentValue else { return "Usage" }
+        guard let forecast else {
+            return ForecastDisplay.wholeUsedText(usage)
         }
-        guard let percentLeftValue else { return AppBranding.displayName }
-        return "\(AppBranding.displayName). \(ForecastDisplay.wholeNumber(percentLeftValue))% left"
+        return MenuBarCopy.menuLabel(
+            usagePercent: forecast.usagePercent,
+            band: forecast.band,
+            runOutAt: forecast.runOutAt,
+            now: Date(),
+            burnPerDay: forecast.dailyBurnPercent,
+            burnReady: forecast.burnReady,
+            mode: burnRateMode
+        )
     }
 
     var paceBand: PaceBand? {
@@ -132,6 +144,12 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     func setPrefersCompact(_ value: Bool) {
         prefersCompact = value
         preferences.prefersCompact = value
+    }
+
+    func setBurnRateMode(_ mode: BurnRateDisplayMode) {
+        burnRateMode = mode
+        preferences.burnRateMode = mode
+        publishWidgetSnapshot(now: Date())
     }
 
     func exportPayload() -> Data? {

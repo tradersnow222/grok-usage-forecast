@@ -8,6 +8,7 @@ struct AppPreferences {
     private enum Key {
         static let interval = "grok-usage-forecast.interval-seconds"
         static let compact = "grok-usage-forecast.compact-label"
+        static let burnRate = "grok-usage-forecast.burn-rate-mode"
         static let signedIn = "grok-usage-forecast.signed-in"
         static let cycleStart = "grok-usage-forecast.cycle-start"
         static let cycleReset = "grok-usage-forecast.cycle-reset"
@@ -33,6 +34,14 @@ struct AppPreferences {
     var prefersCompact: Bool {
         get { defaults.bool(forKey: Key.compact) }
         set { defaults.set(newValue, forKey: Key.compact) }
+    }
+
+    var burnRateMode: BurnRateDisplayMode {
+        get {
+            let stored = defaults.string(forKey: Key.burnRate) ?? ""
+            return BurnRateDisplayMode(rawValue: stored) ?? .perDay
+        }
+        set { defaults.set(newValue.rawValue, forKey: Key.burnRate) }
     }
 
     var isSignedIn: Bool {

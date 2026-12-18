@@ -79,14 +79,16 @@ final class ForecastHistoryTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(forecast.usagePercent, 14.7, accuracy: 0.001)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 152.570833, accuracy: 0.02)
-        XCTAssertLessThan(forecast.projectedPercentAtReset, 180)
+        XCTAssertEqual(forecast.dailyBurnPercent, 14.7, accuracy: 0.01)
+        XCTAssertEqual(forecast.projectedPercentAtReset, ForecastEngine.maxProjectedPercent, accuracy: 0.001)
+        XCTAssertLessThan(forecast.projectedPercentAtReset, 441)
+        XCTAssertEqual(forecast.band, .likelyToRunOut)
         XCTAssertEqual(forecast.confidence, .low)
-        XCTAssertEqual(forecast.lowerBoundPercent, forecast.projectedPercentAtReset - 25, accuracy: 0.02)
-        XCTAssertEqual(forecast.upperBoundPercent, forecast.projectedPercentAtReset + 25, accuracy: 0.02)
+        XCTAssertEqual(forecast.lowerBoundPercent, 175, accuracy: 0.02)
+        XCTAssertEqual(forecast.upperBoundPercent, ForecastEngine.maxProjectedPercent, accuracy: 0.02)
     }
 
-    func testFirstHoursAreDampened() {
+    func testTwoHourSampleUsesCycleToDateAndStaysCapped() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cycle = CycleWindow(
             start: now.addingTimeInterval(-2 * 3_600),
@@ -97,8 +99,9 @@ final class ForecastHistoryTests: XCTestCase {
             cycle: cycle,
             now: now
         )
-        XCTAssertEqual(forecast.projectedPercentAtReset, 140.297, accuracy: 0.05)
-        XCTAssertLessThan(forecast.projectedPercentAtReset, 160)
+        XCTAssertEqual(forecast.dailyBurnPercent, 360, accuracy: 0.01)
+        XCTAssertEqual(forecast.projectedPercentAtReset, ForecastEngine.maxProjectedPercent, accuracy: 0.001)
+        XCTAssertEqual(forecast.band, .likelyToRunOut)
         XCTAssertEqual(forecast.confidence, .low)
         XCTAssertLessThanOrEqual(forecast.projectedPercentAtReset, ForecastEngine.maxProjectedPercent)
     }
@@ -121,7 +124,10 @@ final class ForecastHistoryTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let day: TimeInterval = 86_400
         let cycle = CycleWindow(start: now.addingTimeInterval(-day), reset: now.addingTimeInterval(29 * day))
-        let snapshots = [UsageSnapshot(recordedAt: now, usagePercent: 14.7)]
+        let snapshots = [
+            UsageSnapshot(recordedAt: cycle.start, usagePercent: 0),
+            UsageSnapshot(recordedAt: now, usagePercent: 14.7)
+        ]
         let open = ForecastEngine.forecast(snapshots: snapshots, cycle: cycle, now: now)
         let past = CycleArchive(
             start: cycle.start.addingTimeInterval(-30 * day),

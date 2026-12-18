@@ -140,11 +140,9 @@ struct SparklineView: View {
 
     private func tooltip(_ sample: SparkSample) -> some View {
         let used = sample.percent
-        let left = ForecastDisplay.percentLeft(usagePercent: used)
         return VStack(alignment: .leading, spacing: 1) {
             Text(timestamp(sample.recordedAt))
-            Text("\(ForecastDisplay.percentString(left))% left")
-            Text("\(ForecastDisplay.percentString(used))% used")
+            Text(ForecastDisplay.percentUsedText(used))
         }
         .font(.caption2.monospacedDigit())
         .padding(.horizontal, 6)

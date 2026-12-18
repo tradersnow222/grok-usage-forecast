@@ -39,8 +39,8 @@ struct ForecastWidgetView: View {
         VStack(alignment: .leading, spacing: 4) {
             percentHero(.title2)
             paceBand
-            if let pace = snapshot.safeDailyPacePercent {
-                Text(ForecastDisplay.safePaceText(pace))
+            if let line = rateLine {
+                Text(line)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -59,11 +59,13 @@ struct ForecastWidgetView: View {
                 Spacer(minLength: 8)
                 paceBand
             }
-            if let pace = snapshot.safeDailyPacePercent {
-                Text(ForecastDisplay.safePaceText(pace))
+            if let line = rateLine {
+                Text(line)
                     .font(.headline)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
             }
             if let projection = projectionText {
                 Text(projection)
@@ -73,7 +75,7 @@ struct ForecastWidgetView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             }
-            if let runOut = snapshot.runOutText, snapshot.cycleKnown {
+            if showsSeparateRunOut, let runOut = snapshot.runOutText {
                 Text("Runs out \(runOut)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -96,8 +98,8 @@ struct ForecastWidgetView: View {
 
     private var syncing: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let percent = snapshot.percentLeft {
-                Text(ForecastDisplay.percentLeftText(percent))
+            if let used = usedPercent {
+                Text(ForecastDisplay.percentUsedText(used))
                     .font(.system(.title2, design: .rounded).weight(.semibold))
                     .monospacedDigit()
             } else {
@@ -126,7 +128,7 @@ struct ForecastWidgetView: View {
     }
 
     private func percentHero(_ style: Font.TextStyle) -> some View {
-        Text(snapshot.percentLeft.map(ForecastDisplay.percentLeftText) ?? "Syncing reset window...")
+        Text(usedPercent.map(ForecastDisplay.percentUsedText) ?? "Syncing reset window...")
             .font(.system(style, design: .rounded).weight(.semibold))
             .monospacedDigit()
             .lineLimit(2)
@@ -177,17 +179,37 @@ struct ForecastWidgetView: View {
         return line
     }
 
-    private var bandTitle: String {
-        switch snapshot.paceBand {
-        case "safe":
-            return "Safe"
-        case "watch":
-            return "Watch"
-        case "hot":
-            return "Hot"
-        default:
-            return "Pace"
+    private var usedPercent: Double? {
+        ForecastDisplay.usedPercent(usagePercent: snapshot.percentUsed, percentLeft: snapshot.percentLeft)
+    }
+
+    private var burnMode: BurnRateDisplayMode {
+        BurnRateDisplayMode(rawValue: snapshot.burnRateMode) ?? .perDay
+    }
+
+    private var rateLine: String? {
+        guard snapshot.state == WidgetForecastSnapshot.stateReady else { return nil }
+        switch burnMode {
+        case .runOut:
+            if let runOut = snapshot.runOutText, snapshot.cycleKnown, !runOut.isEmpty {
+                return "Runs out \(runOut)"
+            }
+            return bandTitle == "On Track" ? "On track" : bandTitle
+        case .perDay, .perHour:
+            if snapshot.burnReady, let burn = snapshot.dailyBurnPercent,
+               let phrase = ForecastDisplay.burningPhrase(burnPerDay: burn, mode: burnMode) {
+                return phrase
+            }
+            return bandTitle == "On Track" ? "On track" : bandTitle
         }
+    }
+
+    private var showsSeparateRunOut: Bool {
+        snapshot.cycleKnown && burnMode != .runOut
+    }
+
+    private var bandTitle: String {
+        ForecastDisplay.paceBandTitle(snapshot.paceBand)
     }
 
     private var bandColor: Color {

@@ -19,7 +19,10 @@ public extension WidgetForecastSnapshot {
         lowerBoundPercent: Double? = nil,
         upperBoundPercent: Double? = nil,
         percentLeft: Double? = nil,
-        safeDailyPacePercent: Double? = nil
+        safeDailyPacePercent: Double? = nil,
+        dailyBurnPercent: Double? = nil,
+        burnReady: Bool = false,
+        burnRateMode: String = BurnRateDisplayMode.perDay.rawValue
     ) -> WidgetForecastSnapshot {
         let hasUsage = usagePercent != nil || percentLeft != nil
         let state: String
@@ -40,6 +43,7 @@ public extension WidgetForecastSnapshot {
             reset: reset
         )
         let showCycle = isSignedIn && cycleKnown
+        let used = ForecastDisplay.usedPercent(usagePercent: usagePercent, percentLeft: left)
 
         return WidgetForecastSnapshot(
             state: state,
@@ -54,7 +58,11 @@ public extension WidgetForecastSnapshot {
             cycleKnown: showCycle,
             paceBand: isSignedIn ? band.map { paceBandToken($0) } : nil,
             sparkline: isSignedIn ? sparkline : [],
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            percentUsed: isSignedIn ? used : nil,
+            dailyBurnPercent: showCycle ? dailyBurnPercent : nil,
+            burnReady: showCycle && burnReady,
+            burnRateMode: burnRateMode
         )
     }
 

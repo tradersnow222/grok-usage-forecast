@@ -5,13 +5,12 @@ import WidgetKit
 #endif
 
 extension UsageForecastModel {
-    var percentLeftValue: Double? {
+    var usagePercentValue: Double? {
         guard isSignedIn else { return nil }
         if let forecast {
-            return forecast.percentLeft
+            return forecast.usagePercent
         }
-        guard cycle == nil, let latestUsagePercent else { return nil }
-        return ForecastDisplay.percentLeft(usagePercent: latestUsagePercent)
+        return latestUsagePercent
     }
 
     var latestUsagePercent: Double? {
@@ -46,7 +45,10 @@ extension UsageForecastModel {
             lowerBoundPercent: known ? forecast?.lowerBoundPercent : nil,
             upperBoundPercent: known ? forecast?.upperBoundPercent : nil,
             percentLeft: known ? forecast?.percentLeft : nil,
-            safeDailyPacePercent: known ? forecast?.safeDailyPacePercent : nil
+            safeDailyPacePercent: known ? forecast?.safeDailyPacePercent : nil,
+            dailyBurnPercent: known ? forecast?.dailyBurnPercent : nil,
+            burnReady: known && (forecast?.burnReady ?? false),
+            burnRateMode: burnRateMode.rawValue
         )
         do {
             try WidgetSnapshotStore.writeDefault(snapshot)
