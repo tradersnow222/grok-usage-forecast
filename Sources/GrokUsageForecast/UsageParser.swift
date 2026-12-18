@@ -26,11 +26,17 @@ public enum UsageParser {
         var score: Int
     }
 
+    private struct ResetChoice {
+        var date: Date
+        var rank: ResetRank
+    }
+
     private struct PartialDashboard {
         var best: Candidate?
         var sawUsageContext = false
-        var cycleStart: Date?
-        var cycleReset: Date?
+        var weeklyStart: Date?
+        var monthlyStart: Date?
+        var resetChoice: ResetChoice?
 
         mutating func consider(percent: Double, score: Int) {
             guard percent.isFinite, percent >= 0, percent <= 10_000 else { return }
@@ -39,12 +45,39 @@ public enum UsageParser {
             sawUsageContext = true
         }
 
+        mutating func considerStart(_ date: Date, weekly: Bool) {
+            sawUsageContext = true
+            if weekly {
+                if weeklyStart == nil { weeklyStart = date }
+            } else if monthlyStart == nil {
+                monthlyStart = date
+            }
+        }
+
+        /// A lower rank never overwrites a higher one. Same rank keeps the first date.
+        mutating func considerReset(_ date: Date, rank: ResetRank) {
+            sawUsageContext = true
+            if let resetChoice, rank <= resetChoice.rank { return }
+            resetChoice = ResetChoice(date: date, rank: rank)
+        }
+
         func makeDashboard() -> ParsedDashboard? {
             guard sawUsageContext, let best else { return nil }
+            let rank = resetChoice?.rank ?? .none
+            let start: Date?
+            switch rank {
+            case .weekly, .shortWindow:
+                start = weeklyStart
+            case .monthly:
+                start = monthlyStart
+            case .none:
+                start = nil
+            }
             return ParsedDashboard(
                 usagePercent: best.percent,
-                cycleStart: cycleStart,
-                cycleReset: cycleReset
+                cycleStart: start,
+                cycleReset: resetChoice?.date,
+                resetRank: rank
             )
         }
     }
@@ -61,7 +94,8 @@ public enum UsageParser {
     ]
     private static let cycleResetKeys: Set<String> = [
         "billingcycleend", "cycleend", "cyclereset", "periodend", "resetat",
-        "resetsat", "nextreset", "resetdate", "billingperiodend"
+        "resetsat", "nextreset", "resetdate", "billingperiodend", "windowend",
+        "weeklyresetat", "usageresetat"
     ]
     private static let usedKeys: Set<String> = [
         "used", "numrequests", "numrequeststotal", "totalused",
@@ -92,21 +126,15 @@ public enum UsageParser {
                       parentIndicatesUsage(parent),
                       let number = finiteNumber(child) {
                 partial.consider(percent: number, score: 70 + context)
-            } else if cycleStartKeys.contains(key), let date = date(from: child) {
-                partial.cycleStart = date
-                partial.sawUsageContext = true
-            } else if cycleResetKeys.contains(key), let date = date(from: child) {
-                partial.cycleReset = date
-                partial.sawUsageContext = true
-            } else if key == "start", parentIndicatesCycle(parent), let date = date(from: child) {
-                partial.cycleStart = date
-                partial.sawUsageContext = true
-            } else if (key == "end" || key == "reset"), parentIndicatesCycle(parent), let date = date(from: child) {
-                partial.cycleReset = date
-                partial.sawUsageContext = true
-            } else if key == "resetsinseconds" || key == "secondsuntilreset", let seconds = finiteNumber(child) {
-                partial.cycleReset = now.addingTimeInterval(seconds)
-                partial.sawUsageContext = true
+            } else if let date = date(from: child), let weekly = ResetKeyRank.startIsWeekly(key: key, parent: parent) {
+                partial.considerStart(date, weekly: weekly)
+            } else if key == "resetsinseconds" || key == "secondsuntilreset",
+                      let seconds = finiteNumber(child), seconds > 0 {
+                let rank: ResetRank = seconds <= CycleWindow.weeklyCutoff ? .weekly : .monthly
+                partial.considerReset(now.addingTimeInterval(seconds), rank: rank)
+            } else if let date = date(from: child),
+                      let rank = ResetKeyRank.rank(key: key, parent: parent, date: date, now: now) {
+                partial.considerReset(date, rank: rank)
             } else if key == "includedspend" {
                 // Included spend is the plan allowance. totalSpend also counts bonus credits.
                 if let number = finiteNumber(child) {
@@ -155,12 +183,6 @@ public enum UsageParser {
     private static func parentIndicatesUsage(_ parent: String?) -> Bool {
         guard let parent else { return false }
         return indicatesUsage(normalize(parent)) || normalize(parent).contains("grok")
-    }
-
-    private static func parentIndicatesCycle(_ parent: String?) -> Bool {
-        guard let parent else { return false }
-        let key = normalize(parent)
-        return key.contains("cycle") || key.contains("billing") || key.contains("period") || key.contains("weekly")
     }
 
     private static func indicatesUsage(_ key: String) -> Bool {

@@ -36,7 +36,7 @@ public enum SnapshotHistory {
         appending snapshot: UsageSnapshot
     ) -> (snapshots: [UsageSnapshot], archives: [CycleArchive]) {
         var archives = archives
-        if let previous, previous != cycle {
+        if let previous, previous != cycle, SavedCycleRestore.shouldArchive(previous: previous, next: cycle) {
             archives = archiving(snapshots, into: archives, cycle: previous)
         }
         var kept = snapshots.filter { $0.recordedAt >= cycle.start && $0.recordedAt <= cycle.reset }

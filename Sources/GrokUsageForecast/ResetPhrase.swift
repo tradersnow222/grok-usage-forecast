@@ -1,13 +1,74 @@
 import Foundation
 
 /// Explicit reset copy from the usage page.
-/// "Resets in 6 hours", "Resets Dec 24", and "Resets Mon" are real reset dates.
-/// A missing phrase stays nil. This does not invent a calendar month end.
+/// "Resets in 6 hours", "Resets Dec 24", "Resets Mon", and "Dec 17 - Dec 24" are real reset dates.
+/// A 7-day range outranks a monthly billing date. A missing phrase stays nil.
+struct ResetMatch {
+    var start: Date?
+    var reset: Date
+    var rank: ResetRank
+}
+
 enum ResetPhrase {
     static func date(in text: String, now: Date) -> Date? {
-        if let interval = interval(in: text, now: now) { return interval }
-        if let dated = monthDay(in: text, now: now) { return dated }
-        return weekday(in: text, now: now)
+        match(in: text, now: now)?.reset
+    }
+
+    static func match(in text: String, now: Date) -> ResetMatch? {
+        if let range = weekRange(in: text, now: now) { return range }
+        if let reset = interval(in: text, now: now) {
+            return ResetMatch(start: nil, reset: reset, rank: .weekly)
+        }
+        if let reset = monthDay(in: text, now: now) {
+            return ResetMatch(start: nil, reset: reset, rank: rank(for: reset, now: now))
+        }
+        if let reset = weekday(in: text, now: now) {
+            return ResetMatch(start: nil, reset: reset, rank: .weekly)
+        }
+        return nil
+    }
+
+    private static func rank(for reset: Date, now: Date) -> ResetRank {
+        let until = reset.timeIntervalSince(now)
+        if until > 0, until <= CycleWindow.weeklyCutoff { return .weekly }
+        return .monthly
+    }
+
+    /// "Dec 17 - Dec 24", including a hyphen or dash between the days, is a weekly usage window.
+    private static func weekRange(in text: String, now: Date) -> ResetMatch? {
+        let months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+        let dashes = "-\u{2013}\u{2014}"
+        let pattern = "(\(months))\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*[\(dashes)]\\s*(?:(\(months))\\s+)?(\\d{1,2})(?:st|nd|rd|th)?"
+        guard let groups = captureGroups(pattern, in: text),
+              groups.count >= 4,
+              let month1 = monthIndex(groups[0]),
+              let day1 = Int(groups[1]),
+              let day2 = Int(groups[3]) else {
+            return nil
+        }
+        let month2 = groups[2].isEmpty ? month1 : monthIndex(groups[2])
+        guard let month2 else { return nil }
+        let calendar = utcCalendar()
+        let year = calendar.component(.year, from: now)
+        guard var start = calendar.date(from: DateComponents(year: year, month: month1, day: day1)),
+              var end = calendar.date(from: DateComponents(year: year, month: month2, day: day2)) else {
+            return nil
+        }
+        if end <= start {
+            guard let next = calendar.date(byAdding: .year, value: 1, to: end) else { return nil }
+            end = next
+        }
+        if end <= now {
+            guard let startNext = calendar.date(byAdding: .year, value: 1, to: start),
+                  let endNext = calendar.date(byAdding: .year, value: 1, to: end) else {
+                return nil
+            }
+            start = startNext
+            end = endNext
+        }
+        let span = end.timeIntervalSince(start)
+        guard span >= 6 * 86_400, span <= CycleWindow.weeklyCutoff else { return nil }
+        return ResetMatch(start: start, reset: end, rank: .weekly)
     }
 
     private static func interval(in text: String, now: Date) -> Date? {

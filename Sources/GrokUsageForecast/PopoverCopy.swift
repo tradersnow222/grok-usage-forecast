@@ -42,6 +42,46 @@ public enum PopoverCopy {
         "Resets \(resetDay(date))"
     }
 
+    /// `Thu Dec 24`.
+    public static func resetWeekday(_ date: Date) -> String {
+        "\(weekdayName(date)) \(resetDay(date))"
+    }
+
+    /// `Runs out Mon 10 PM` when usage ends before reset, otherwise `On track`.
+    public static func forecastHeadline(runOutAt: Date?, band: PaceBand, percentLeft: Double) -> String {
+        if ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+            return "Out"
+        }
+        if let runOutAt {
+            return "Runs out \(weekdayHour(runOutAt))"
+        }
+        if band == .likelyToRunOut {
+            return "At risk"
+        }
+        return "On track"
+    }
+
+    /// `Mon 10 PM`, or `Mon 10:30 PM` when the minute is not zero.
+    public static func weekdayHour(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.weekday, .hour, .minute], from: date)
+        let weekday = weekdayName(parts.weekday ?? 1)
+        let hour24 = parts.hour ?? 0
+        let minute = parts.minute ?? 0
+        let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
+        let suffix = hour24 >= 12 ? "PM" : "AM"
+        if minute == 0 {
+            return "\(weekday) \(hour12) \(suffix)"
+        }
+        return String(format: "%@ %d:%02d %@", weekday, hour12, minute, suffix)
+    }
+
+    /// `Burn ~18%/d · Budget 13%/d`, or `Budget 13%/d` while burn is still warming up.
+    public static func burnBudgetLine(burnPerDay: Double, budgetPerDay: Double, burnReady: Bool) -> String {
+        let budget = "Budget \(ForecastDisplay.wholeNumber(budgetPerDay))%/d"
+        guard burnReady, burnPerDay.isFinite, burnPerDay > 0 else { return budget }
+        return "Burn ~\(ForecastDisplay.wholeNumber(burnPerDay))%/d · \(budget)"
+    }
+
     public static func dailyPaceText(_ pace: Double) -> String {
         String(format: "%.1f%%/day", pace)
     }
@@ -59,9 +99,25 @@ public enum PopoverCopy {
         }
     }
 
-    public static func insightLine(runOutAt: Date?) -> String {
-        guard let runOutAt else { return "On track through reset" }
-        return "At current pace, runs out \(exhaustionMoment(runOutAt))"
+    public static func insightLine(
+        runOutAt: Date?,
+        band: PaceBand = .onTrack,
+        percentLeft: Double = 100
+    ) -> String {
+        if percentLeft <= 0 {
+            return "Usage is at the limit"
+        }
+        if let runOutAt {
+            return "At current pace, runs out \(exhaustionMoment(runOutAt))"
+        }
+        switch band {
+        case .onTrack:
+            return "On track through reset"
+        case .tightPace:
+            return "Tight pace through reset"
+        case .likelyToRunOut:
+            return "At risk at this pace"
+        }
     }
 
     public static func exhaustionMoment(_ date: Date) -> String {
@@ -109,6 +165,16 @@ public enum PopoverCopy {
         calendar.timeZone = .current
         calendar.locale = Locale(identifier: "en_US_POSIX")
         return calendar
+    }
+
+    private static func weekdayName(_ date: Date) -> String {
+        weekdayName(calendar.component(.weekday, from: date))
+    }
+
+    private static func weekdayName(_ weekday: Int) -> String {
+        let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let index = min(max(weekday, 1), 7) - 1
+        return names[index]
     }
 
     private static let months = [

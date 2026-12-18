@@ -63,10 +63,13 @@ public enum ForecastEngine {
             now: now,
             reset: cycle.reset
         )
+        let burnReady = !isFlatOrFalling && level != .low && dailyRate > 0
         return labeledForecast(
             usagePercent: usagePercent,
             percentLeft: percentLeft,
             safeDailyPacePercent: safePace,
+            dailyBurnPercent: dailyRate,
+            burnReady: burnReady,
             band: band,
             basis: basis,
             projectedPercentAtReset: projectedPercentAtReset,
@@ -225,6 +228,8 @@ public enum ForecastEngine {
         usagePercent: Double,
         percentLeft: Double,
         safeDailyPacePercent: Double,
+        dailyBurnPercent: Double,
+        burnReady: Bool,
         band: PaceBand,
         basis: VelocityBasis,
         projectedPercentAtReset: Double,
@@ -235,20 +240,14 @@ public enum ForecastEngine {
         reset: Date,
         now: Date
     ) -> Forecast {
-        let compactLabel = ForecastFormatting.compactPercent(usagePercent)
-        // Menu label leads with percent left and safe daily pace.
-        let leftText = ForecastDisplay.percentLeftText(percentLeft)
-        let paceText = ForecastDisplay.safePaceText(safeDailyPacePercent)
-        let menuLabel: String
-        let heroTitle: String
-        if let runOutAt {
-            let when = ForecastFormatting.shortDayTime(runOutAt)
-            menuLabel = "\(leftText) · \(paceText) · Out \(when)"
-            heroTitle = when
-        } else {
-            menuLabel = "\(leftText) · \(paceText)"
-            heroTitle = "On Track"
-        }
+        let compactLabel = ForecastDisplay.compactMenuLabel(percentLeft)
+        let menuLabel = ForecastDisplay.menuLabel(
+            percentLeft: percentLeft,
+            band: band,
+            runOutAt: runOutAt,
+            now: now
+        )
+        let heroTitle = runOutAt.map(ForecastFormatting.shortDayTime) ?? "On Track"
         let finishWhen = ForecastFormatting.dayTimeWithMinutes(reset)
         let projectedFinishText = "Projected \(ForecastFormatting.roundedPercent(projectedPercentAtReset))% by \(finishWhen)"
         let resetCountdownText = ForecastFormatting.countdown(from: now, until: reset)
@@ -256,6 +255,8 @@ public enum ForecastEngine {
             usagePercent: usagePercent,
             percentLeft: percentLeft,
             safeDailyPacePercent: safeDailyPacePercent,
+            dailyBurnPercent: dailyBurnPercent,
+            burnReady: burnReady,
             band: band,
             basis: basis,
             projectedPercentAtReset: projectedPercentAtReset,

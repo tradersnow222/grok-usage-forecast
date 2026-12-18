@@ -97,11 +97,11 @@ struct ForecastPopoverView: View {
     private var metricCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                metricColumn(title: "Safe pace", value: paceValue, detail: nil)
+                metricColumn(title: "Forecast", value: forecastValue, detail: burnDetail)
                 metricColumn(title: "Resets", value: resetDayValue, detail: resetDetail)
             }
             if model.forecast != nil {
-                Text(PopoverCopy.insightLine(runOutAt: model.forecast?.runOutAt))
+                Text(insightText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -188,14 +188,36 @@ struct ForecastPopoverView: View {
         )
     }
 
-    private var paceValue: String {
-        guard let pace = model.forecast?.safeDailyPacePercent else { return "Syncing" }
-        return PopoverCopy.dailyPaceText(pace)
+    private var forecastValue: String {
+        guard let forecast = model.forecast else { return "Syncing" }
+        return PopoverCopy.forecastHeadline(
+            runOutAt: forecast.runOutAt,
+            band: forecast.band,
+            percentLeft: forecast.percentLeft
+        )
+    }
+
+    private var burnDetail: String? {
+        guard let forecast = model.forecast else { return nil }
+        return PopoverCopy.burnBudgetLine(
+            burnPerDay: forecast.dailyBurnPercent,
+            budgetPerDay: forecast.safeDailyPacePercent,
+            burnReady: forecast.burnReady
+        )
+    }
+
+    private var insightText: String {
+        guard let forecast = model.forecast else { return "" }
+        return PopoverCopy.insightLine(
+            runOutAt: forecast.runOutAt,
+            band: forecast.band,
+            percentLeft: forecast.percentLeft
+        )
     }
 
     private var resetDayValue: String {
         guard let reset = model.cycle?.reset else { return "Syncing" }
-        return PopoverCopy.resetDay(reset)
+        return PopoverCopy.resetWeekday(reset)
     }
 
     private var resetDetail: String? {

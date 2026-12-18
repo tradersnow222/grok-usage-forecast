@@ -4,12 +4,13 @@ enum UsageText {
     static func parse(html: String, now: Date) -> ParsedDashboard? {
         let trimmed = html.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        if let parsed = dashboard(in: visibleText(trimmed), now: now, spaced: false) {
-            return parsed
+        let visible = dashboard(in: visibleText(trimmed), now: now, spaced: false)
+        let embedded = embeddedJSON(in: trimmed, now: now)
+        if let visible, let embedded {
+            return embedded.merging(latest: visible)
         }
-        if let parsed = embeddedJSON(in: trimmed, now: now) {
-            return parsed
-        }
+        if let visible { return visible }
+        if let embedded { return embedded }
         return scriptText(in: trimmed, now: now)
     }
 
@@ -28,6 +29,14 @@ enum UsageText {
     private static func dashboard(in text: String, now: Date, spaced: Bool) -> ParsedDashboard? {
         let collapsed = joiningSplitDigits(replacing("\\s+", in: text, with: " "))
         guard let usagePercent = usagePercent(in: collapsed, spaced: spaced) else { return nil }
+        if let match = ResetPhrase.match(in: collapsed, now: now) {
+            return ParsedDashboard(
+                usagePercent: usagePercent,
+                cycleStart: match.start,
+                cycleReset: match.reset,
+                resetRank: match.rank
+            )
+        }
         let found = dates(in: collapsed).sorted()
         let cycleStart: Date?
         let cycleReset: Date?
@@ -41,9 +50,20 @@ enum UsageText {
             cycleStart = nil
             cycleReset = nil
         }
-        let explicit = ResetPhrase.date(in: collapsed, now: now)
-        let reset = explicit ?? cycleReset ?? resetInDays(in: collapsed, now: now)
-        return ParsedDashboard(usagePercent: usagePercent, cycleStart: cycleStart, cycleReset: reset)
+        let reset = cycleReset ?? resetInDays(in: collapsed, now: now)
+        return ParsedDashboard(
+            usagePercent: usagePercent,
+            cycleStart: cycleStart,
+            cycleReset: reset,
+            resetRank: rank(for: reset, now: now)
+        )
+    }
+
+    private static func rank(for reset: Date?, now: Date) -> ResetRank {
+        guard let reset else { return .none }
+        let until = reset.timeIntervalSince(now)
+        if until > 0, until <= CycleWindow.weeklyCutoff { return .shortWindow }
+        return .monthly
     }
 
     private static func usagePercent(in text: String, spaced: Bool) -> Double? {
