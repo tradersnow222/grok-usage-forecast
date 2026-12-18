@@ -9,6 +9,8 @@ See your weekly Grok burn pace and when usage runs out, right from the macOS men
 
 **[Download for macOS](https://github.com/tradersnow222/grok-usage-forecast/releases/latest)**
 
+<p align="center"><img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="400" /></p>
+
 ## Install
 
 1. Open the DMG
