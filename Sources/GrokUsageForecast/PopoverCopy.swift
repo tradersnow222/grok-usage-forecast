@@ -115,7 +115,7 @@ public enum PopoverCopy {
         return "\(paceRate(hourly ? value / 24 : value, hourly: hourly)) budget"
     }
 
-    private static func paceRate(_ value: Double, hourly: Bool) -> String {
+    static func paceRate(_ value: Double, hourly: Bool) -> String {
         let unit = hourly ? "/hr" : "/day"
         return "\(ForecastDisplay.rateNumber(value))%\(unit)"
     }
