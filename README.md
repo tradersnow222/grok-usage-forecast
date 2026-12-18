@@ -28,13 +28,19 @@ Optional: click the gear icon and turn on **Launch at Login** so it opens when y
 
 *Using Grok Bot to install? Paste this repo link into your bot to customize or build it from source.*
 
+## Add the Desktop Widget
+
+1. Right-click anywhere on your Mac desktop and choose **Edit Widgets**.
+2. Search **Grok Usage Forecast** in the widget picker.
+3. Drag the widget size you want onto your desktop.
+
 ## What You Get
 
 - **Live Menu Bar Tracker:** See your percent used and the day you'll run out, right in your menu bar.
 - **Color Status:** Green (**On Track**), yellow (**Watch**), or red (**At Risk**) shows you if you're using Grok too fast.
 - **Daily Pace Goal:** See the daily percent to stay under so your usage lasts until your weekly reset.
 - **Weekly Usage Chart:** See how your usage adds up day by day.
-- **Desktop Widget:** Keep a live usage card on your desktop. Right-click your desktop, choose **Edit Widgets**, and drag **Grok Usage Forecast** where you want it.
+- **Desktop Widget:** Keep a live usage card right on your Mac desktop.
 
 ## Privacy & Security
 
