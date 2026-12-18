@@ -22,10 +22,14 @@ extension UsageForecastModel {
             lastRealCycle = window
             preferences.cycleStart = window.start
             preferences.cycleReset = window.reset
+            preferences.cycleVerified = true
             lastUpdated = snapshot.recordedAt
             persistHistory()
         } else {
             cycle = nil
+            preferences.cycleStart = nil
+            preferences.cycleReset = nil
+            preferences.cycleVerified = false
             lastUpdated = snapshot.recordedAt
             snapshots.append(snapshot)
             if let retained = lastRealCycle {

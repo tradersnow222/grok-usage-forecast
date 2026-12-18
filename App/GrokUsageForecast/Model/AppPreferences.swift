@@ -11,6 +11,7 @@ struct AppPreferences {
         static let signedIn = "grok-usage-forecast.signed-in"
         static let cycleStart = "grok-usage-forecast.cycle-start"
         static let cycleReset = "grok-usage-forecast.cycle-reset"
+        static let cycleVerified = "grok-usage-forecast.cycle-verified"
         static let lastBand = "grok-usage-forecast.last-band"
         static let eTag = "grok-usage-forecast.etag"
         static let lastModified = "grok-usage-forecast.last-modified"
@@ -46,6 +47,13 @@ struct AppPreferences {
     var cycleReset: Date? {
         get { date(forKey: Key.cycleReset) }
         set { set(newValue, forKey: Key.cycleReset) }
+    }
+
+    /// True only after this version saved a cycle resolved from live billing dates.
+    /// Missing on upgraded v1.0.0 installs, so it reads false and the saved cycle is dropped.
+    var cycleVerified: Bool {
+        get { defaults.bool(forKey: Key.cycleVerified) }
+        set { defaults.set(newValue, forKey: Key.cycleVerified) }
     }
 
     var lastBand: String? {

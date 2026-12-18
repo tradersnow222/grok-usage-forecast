@@ -220,10 +220,19 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         coordinator.restoreValidators(eTag: preferences.eTag, lastModified: preferences.lastModified)
         coordinator.startNetworkWatch()
         loadSnapshots()
-        if let start = preferences.cycleStart, let reset = preferences.cycleReset, reset > start {
-            let window = CycleWindow(start: start, reset: reset)
+        // v1.0.0 saved a fabricated UTC month-end cycle. Only restore a cycle this version verified.
+        if let window = SavedCycleRestore.restored(
+            verified: preferences.cycleVerified,
+            start: preferences.cycleStart,
+            reset: preferences.cycleReset,
+            now: Date()
+        ) {
             cycle = window
             lastRealCycle = window
+        } else {
+            preferences.cycleStart = nil
+            preferences.cycleReset = nil
+            preferences.cycleVerified = false
         }
         if isSignedIn {
             recompute(now: Date())
