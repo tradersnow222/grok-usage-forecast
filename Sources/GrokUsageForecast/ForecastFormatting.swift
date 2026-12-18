@@ -18,15 +18,9 @@ enum ForecastFormatting {
         dayTime(date, includesMinutes: true)
     }
 
+    /// Shared reset duration. Days and hours replace a raw hour count such as `316h 48m`.
     static func countdown(from now: Date, until reset: Date) -> String {
-        let seconds = reset.timeIntervalSince(now)
-        let minutesTotal = max(0, Int((seconds / 60).rounded()))
-        let hours = minutesTotal / 60
-        let minutes = minutesTotal % 60
-        if hours > 0 {
-            return "\(hours)h \(minutes)m before reset"
-        }
-        return "\(minutes)m before reset"
+        PopoverCopy.resetDuration(from: now, until: reset)
     }
 
     private static func minute(of date: Date) -> Int {

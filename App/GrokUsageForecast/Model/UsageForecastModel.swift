@@ -85,15 +85,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
 
     var debugText: String { diagnostic.debugText() }
 
-    var showsDiagnostic: Bool {
-        guard isSignedIn else { return false }
-        if forecast == nil { return true }
-        if let status = diagnostic.httpStatus, status >= 400 { return true }
-        let outcome = diagnostic.outcome.lowercased()
-        return outcome.contains("no usage") || outcome.contains("error")
-            || outcome.contains("fail") || outcome.contains("navigation")
-    }
-
     func signIn() {
         acceptsDashboard = true
         presenter.show()

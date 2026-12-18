@@ -1,176 +1,219 @@
-import AppKit
-import OSLog
 import SwiftUI
-import UniformTypeIdentifiers
+import GrokUsageForecast
 
 // User rule: SwiftUI-first menu bar popover. SF Rounded, tabular numerals, system materials.
 struct ForecastPopoverView: View {
     @ObservedObject var model: UsageForecastModel
+    @State private var showSettings = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if model.isSignedIn {
-                signedInContent
-            } else {
-                signedOutContent
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            mainContent
+            if let notice = currentNotice {
+                noticeButton(notice)
+            }
+            footer
+            if showSettings {
+                PopoverSettingsSection(model: model)
             }
         }
         .padding(16)
-        .frame(width: 320, alignment: .leading)
+        .frame(width: 300, alignment: .leading)
         .background(.regularMaterial)
+        .animation(.easeInOut(duration: 0.18), value: showSettings)
     }
 
-    @ViewBuilder
-    private var signedOutContent: some View {
-        Text("Sign in to load usage.")
-            .font(.body)
-            .fixedSize(horizontal: false, vertical: true)
-        Button {
-            model.signIn()
-        } label: {
-            Label("Sign In", systemImage: "person.crop.circle")
-        }
-        exportButton
-    }
-
-    @ViewBuilder
-    private var signedInContent: some View {
-        hero
-        if model.sparkSamples.count >= 2 {
-            SparklineView(samples: model.sparkSamples)
-        }
-        if model.showsDiagnostic {
-            diagnostics
-        }
-        Divider()
-        controls
-    }
-
-    @ViewBuilder
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let percent = model.percentLeftText {
-                Text(percent)
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                    .monospacedDigit()
-                    .accessibilityAddTraits(.isHeader)
-                if let pace = model.safePaceText {
-                    Text(pace)
-                        .font(.title3)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Text(model.resetLine)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("Syncing reset window...")
-                    .font(.title3)
-                    .fixedSize(horizontal: false, vertical: true)
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("Grok Usage")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            if model.isSignedIn {
+                statusPill
             }
+            Button {
+                showSettings.toggle()
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("Settings")
+            .accessibilityLabel("Settings")
         }
     }
 
-    private var diagnostics: some View {
-        DisclosureGroup("Diagnostics") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(model.diagnostic.statusLine)
+    private var statusPill: some View {
+        let tint = PaceTint.color(for: model.paceBand)
+        return Text(PopoverCopy.statusLabel(for: model.paceBand))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.16), in: Capsule())
+            .accessibilityLabel(PopoverCopy.statusLabel(for: model.paceBand))
+    }
+
+    @ViewBuilder
+    private var mainContent: some View {
+        if model.isSignedIn, let left = model.percentLeftValue {
+            hero(left)
+            metricCard
+            if model.sparkSamples.count >= 2 {
+                SparklineView(
+                    samples: model.sparkSamples,
+                    bandColor: PaceTint.color(for: model.paceBand)
+                )
+            }
+        } else if model.isSignedIn {
+            Text("Syncing reset window...")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func hero(_ left: Double) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(ForecastDisplay.percentString(left))%")
+                    .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
+                Text("left")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            QuotaProgressBar(
+                remaining: PopoverCopy.remainingFraction(percentLeft: left),
+                cycleRemaining: cycleTick,
+                color: PaceTint.color(for: model.paceBand)
+            )
+        }
+    }
+
+    private var metricCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                metricColumn(title: "Safe pace", value: paceValue, detail: nil)
+                metricColumn(title: "Resets", value: resetDayValue, detail: resetDetail)
+            }
+            if model.forecast != nil {
+                Text(PopoverCopy.insightLine(runOutAt: model.forecast?.runOutAt))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Copy Debug Info") {
-                    copyDebug()
-                }
             }
-            .padding(.top, 4)
         }
-        .font(.caption)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    @ViewBuilder
-    private var controls: some View {
-        Button {
-            model.refreshNow()
-        } label: {
-            Label("Refresh Now", systemImage: "arrow.clockwise")
-        }
-
-        Picker("Interval", selection: intervalBinding) {
-            Text("1m").tag(60)
-            Text("2m").tag(120)
-            Text("5m").tag(300)
-            Text("15m").tag(900)
-        }
-        .pickerStyle(.segmented)
-        .accessibilityLabel("Refresh interval")
-
-        Toggle("Compact", isOn: compactBinding)
-            .font(.body)
-
-        if let lastUpdated = model.lastUpdated {
-            Text("Updated \(lastUpdated.formatted(date: .abbreviated, time: .shortened))")
+    private func metricColumn(title: String, value: String, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(value)
+                .font(.callout.weight(.semibold))
                 .monospacedDigit()
-        }
-        if model.isBackingOff {
-            Text("Waiting to retry")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        HStack {
-            exportButton
-            Button {
-                model.signOut()
-            } label: {
-                Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+            if let detail {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var exportButton: some View {
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Text(footerText)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .monospacedDigit()
+            Spacer(minLength: 8)
+            Button {
+                model.refreshNow()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help("Refresh Now")
+            .accessibilityLabel("Refresh Now")
+            .disabled(!model.isSignedIn)
+        }
+    }
+
+    private func noticeButton(_ notice: PopoverNotice) -> some View {
         Button {
-            export()
+            switch notice {
+            case .signIn:
+                model.signIn()
+            case .stalled, .failed:
+                model.refreshNow()
+            }
         } label: {
-            Label("Export", systemImage: "square.and.arrow.up")
+            Text(noticeTitle(notice))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .underline()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func noticeTitle(_ notice: PopoverNotice) -> String {
+        switch notice {
+        case .signIn:
+            return "Sign in to load usage"
+        case .stalled:
+            return "Usage stalled. Try again"
+        case .failed:
+            return "Refresh failed. Try again"
         }
     }
 
-    private var intervalBinding: Binding<Int> {
-        Binding(
-            get: { model.intervalRaw },
-            set: { model.setIntervalRaw($0) }
+    private var currentNotice: PopoverNotice? {
+        PopoverCopy.notice(
+            isSignedIn: model.isSignedIn,
+            outcome: model.diagnostic.outcome,
+            httpStatus: model.diagnostic.httpStatus
         )
     }
 
-    private var compactBinding: Binding<Bool> {
-        Binding(
-            get: { model.prefersCompact },
-            set: { model.setPrefersCompact($0) }
-        )
+    private var paceValue: String {
+        guard let pace = model.forecast?.safeDailyPacePercent else { return "Syncing" }
+        return PopoverCopy.dailyPaceText(pace)
     }
 
-    private func copyDebug() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(model.debugText, forType: .string)
+    private var resetDayValue: String {
+        guard let reset = model.cycle?.reset else { return "Syncing" }
+        return PopoverCopy.resetDay(reset)
     }
 
-    private func export() {
-        guard let data = model.exportPayload() else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "grok-usage-forecast.json"
-        panel.title = "Export"
-        panel.prompt = "Export"
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try data.write(to: url, options: .atomic)
-        } catch {
-            Logger(subsystem: "grok-usage-forecast", category: "export")
-                .error("Could not write the export file")
-        }
+    private var resetDetail: String? {
+        guard model.cycle != nil else { return nil }
+        guard let text = model.forecast?.resetCountdownText, !text.isEmpty else { return nil }
+        return "\(text) left"
+    }
+
+    private var cycleTick: Double? {
+        guard let cycle = model.cycle else { return nil }
+        return PopoverCopy.cycleRemainingFraction(now: Date(), start: cycle.start, reset: cycle.reset)
+    }
+
+    private var footerText: String {
+        if model.isRefreshing { return "Refreshing..." }
+        if model.isBackingOff { return "Waiting to retry" }
+        guard let lastUpdated = model.lastUpdated else { return "" }
+        let time = lastUpdated.formatted(date: .omitted, time: .shortened)
+        return "Updated \(time)"
     }
 }
