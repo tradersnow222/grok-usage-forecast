@@ -1,7 +1,26 @@
 import Foundation
 
-/// Display math for percent left and safe daily pace.
-/// Slice A can pass its own values into `WidgetForecastSnapshot.assembled`.
+// User rule: simplicity first. One formatter for the menu bar, popover, and widget.
+/// Menu bar burn unit. `/day` is the default.
+public enum BurnRateDisplayMode: String, CaseIterable, Codable, Sendable {
+    case perDay
+    case perHour
+    case runOut
+
+    public var segmentTitle: String {
+        switch self {
+        case .perDay:
+            return "/day"
+        case .perHour:
+            return "/hr"
+        case .runOut:
+            return "Run-out"
+        }
+    }
+}
+
+/// Display math for percent used, percent left, and burn rate.
+/// The widget target compiles this file, so menu and widget copy share it.
 public enum ForecastDisplay {
     public static func percentLeft(usagePercent: Double) -> Double {
         min(100, max(0, 100 - usagePercent))
@@ -30,16 +49,74 @@ public enum ForecastDisplay {
         "\(percentString(percentLeft))% left"
     }
 
+    /// Hero and widget reading, for example `28% used` or `28.2% used`.
+    public static func percentUsedText(_ usagePercent: Double) -> String {
+        "\(percentString(usagePercent))% used"
+    }
+
+    public static func wholeUsedText(_ usagePercent: Double) -> String {
+        "\(wholeNumber(usagePercent))% used"
+    }
+
+    /// Used percent when the snapshot stored it, otherwise the complement of percent left.
+    public static func usedPercent(usagePercent: Double?, percentLeft: Double?) -> Double? {
+        if let usagePercent, usagePercent.isFinite {
+            return min(100, max(0, usagePercent))
+        }
+        guard let percentLeft, percentLeft.isFinite else { return nil }
+        return min(100, max(0, 100 - percentLeft))
+    }
+
     public static func safePaceText(_ pace: Double) -> String {
-        String(format: "Safe pace %.1f%%/day", pace)
+        String(format: "Pace %.1f%%/day", pace)
     }
 
     public static func wholeNumber(_ value: Double) -> Int {
         Int(value.rounded())
     }
 
-    public static func compactMenuLabel(_ percentLeft: Double) -> String {
-        "\(wholeNumber(percentLeft))%"
+    /// Whole percent at 10 or more. One decimal under 10, for example `4.2` or `0.8`.
+    public static func rateNumber(_ value: Double) -> String {
+        guard value.isFinite else { return "0" }
+        if abs(value) >= 10 {
+            return String(wholeNumber(value))
+        }
+        let text = String(format: "%.1f", value)
+        if let number = Double(text), abs(number) >= 10 {
+            return String(wholeNumber(value))
+        }
+        return text
+    }
+
+    /// `Burning 18%/day` or `Burning 0.8%/hr`. Nil for run-out mode and a missing rate.
+    public static func burningPhrase(burnPerDay: Double, mode: BurnRateDisplayMode) -> String? {
+        guard burnPerDay.isFinite, burnPerDay > 0 else { return nil }
+        switch mode {
+        case .perDay:
+            return "Burning \(rateNumber(burnPerDay))%/day"
+        case .perHour:
+            return "Burning \(rateNumber(burnPerDay / 24))%/hr"
+        case .runOut:
+            return nil
+        }
+    }
+
+    public static func compactMenuLabel(_ usagePercent: Double) -> String {
+        "\(wholeNumber(usagePercent))%"
+    }
+
+    /// Widget pace label. `safe` stays as a stored token and reads as On Track.
+    public static func paceBandTitle(_ token: String?) -> String {
+        switch token {
+        case "safe", "onTrack":
+            return "On Track"
+        case "watch", "tightPace":
+            return "Watch"
+        case "hot", "atRisk", "likelyToRunOut":
+            return "At Risk"
+        default:
+            return "Pace"
+        }
     }
 
     /// `Runs out Mon`, or `Runs out today` / `Runs out tomorrow` when exhaustion is within 24 hours.

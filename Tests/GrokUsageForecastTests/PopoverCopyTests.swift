@@ -26,10 +26,15 @@ final class PopoverCopyTests: XCTestCase {
     }
 
     func testStatusPillLabels() {
-        XCTAssertEqual(PopoverCopy.statusLabel(for: .onTrack), "Safe")
+        XCTAssertEqual(PopoverCopy.statusLabel(for: .onTrack), "On Track")
         XCTAssertEqual(PopoverCopy.statusLabel(for: .tightPace), "Watch")
         XCTAssertEqual(PopoverCopy.statusLabel(for: .likelyToRunOut), "At Risk")
         XCTAssertEqual(PopoverCopy.statusLabel(for: nil), "Syncing")
+        XCTAssertFalse(PopoverCopy.statusLabel(for: .onTrack).contains("Safe"))
+        XCTAssertEqual(ForecastDisplay.paceBandTitle("safe"), "On Track")
+        XCTAssertEqual(ForecastDisplay.paceBandTitle("watch"), "Watch")
+        XCTAssertEqual(ForecastDisplay.paceBandTitle("hot"), "At Risk")
+        XCTAssertFalse(ForecastDisplay.paceBandTitle("safe").contains("Safe"))
     }
 
     func testInsightLineOnTrackAndExhaustion() {
@@ -74,39 +79,21 @@ final class PopoverCopyTests: XCTestCase {
             0,
             accuracy: 0.000_001
         )
+        XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: 28), 0.28, accuracy: 0.000_001)
+        XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: 140), 1, accuracy: 0.000_001)
+        XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: -4), 0, accuracy: 0.000_001)
+        XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: .nan), 0, accuracy: 0.000_001)
+        let cycleStart = start
+        let cycleReset = start.addingTimeInterval(168 * 3_600)
+        XCTAssertEqual(
+            PopoverCopy.cycleElapsedFraction(now: start.addingTimeInterval(30 * 3_600), start: cycleStart, reset: cycleReset),
+            30.0 / 168.0,
+            accuracy: 0.000_001
+        )
     }
 
     func testDailyPaceText() {
         XCTAssertEqual(PopoverCopy.dailyPaceText(5.9), "5.9%/day")
-    }
-
-    func testMenuBarLabels() {
-        let friday = localDate(year: 2026, month: 12, day: 18, hour: 9, minute: 0)
-        let monday = localDate(year: 2026, month: 12, day: 21, hour: 22, minute: 0)
-        XCTAssertEqual(
-            MenuBarCopy.menuLabel(percentLeft: 76.7, band: .likelyToRunOut, runOutAt: monday, now: friday),
-            "77% left · Runs out Mon"
-        )
-        XCTAssertEqual(
-            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .onTrack, runOutAt: nil, now: friday),
-            "77% left · Safe"
-        )
-        XCTAssertEqual(
-            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .tightPace, runOutAt: nil, now: friday),
-            "77% left · Watch"
-        )
-        XCTAssertEqual(
-            MenuBarCopy.menuLabel(percentLeft: 0.2, band: .likelyToRunOut, runOutAt: nil, now: friday),
-            "0% left · Out"
-        )
-        XCTAssertEqual(ForecastDisplay.compactMenuLabel(76.7), "77%")
-        let soon = friday.addingTimeInterval(3 * 3_600)
-        XCTAssertEqual(ForecastDisplay.runOutPhrase(soon, now: friday), "Runs out today")
-        let tomorrow = friday.addingTimeInterval(20 * 3_600)
-        XCTAssertEqual(ForecastDisplay.runOutPhrase(tomorrow, now: friday), "Runs out tomorrow")
-        let label = MenuBarCopy.menuLabel(percentLeft: 77, band: .onTrack, runOutAt: nil, now: friday)
-        XCTAssertFalse(label.contains("—"))
-        XCTAssertFalse(label.contains("–"))
     }
 
     func testForecastMetricFormatting() {
@@ -130,6 +117,24 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertEqual(
             PopoverCopy.burnBudgetLine(burnPerDay: 18, budgetPerDay: 13.3, burnReady: false),
             "Budget 13%/d"
+        )
+        XCTAssertEqual(
+            PopoverCopy.burnBudgetLine(
+                burnPerDay: 18,
+                budgetPerDay: 13,
+                burnReady: true,
+                mode: .runOut
+            ),
+            "Burn ~18%/d · Budget 13%/d"
+        )
+        XCTAssertEqual(
+            PopoverCopy.burnBudgetLine(
+                burnPerDay: 18,
+                budgetPerDay: 12,
+                burnReady: true,
+                mode: .perHour
+            ),
+            "Burn ~0.8%/hr · Budget 0.5%/hr"
         )
         let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
         XCTAssertEqual(PopoverCopy.resetWeekday(reset), "Thu Dec 24")

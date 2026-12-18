@@ -59,8 +59,8 @@ struct ForecastPopoverView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        if model.isSignedIn, let left = model.percentLeftValue {
-            summaryCard(left)
+        if model.isSignedIn, let used = model.usagePercentValue {
+            summaryCard(used)
             if model.sparkSamples.count >= 2 {
                 SparklineView(
                     samples: model.sparkSamples,
@@ -75,23 +75,24 @@ struct ForecastPopoverView: View {
         }
     }
 
-    private func summaryCard(_ left: Double) -> some View {
+    private func summaryCard(_ used: Double) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(usageHeading)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(ForecastDisplay.percentString(left))%")
+                Text("\(ForecastDisplay.percentString(used))%")
                     .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
-                Text("left")
+                Text("used")
                     .font(.title3.weight(.medium))
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(ForecastDisplay.percentUsedText(used))
             QuotaProgressBar(
-                remaining: PopoverCopy.remainingFraction(percentLeft: left),
-                cycleRemaining: cycleTick,
+                used: PopoverCopy.usedFraction(usagePercent: used),
+                cycleElapsed: cycleTick,
                 color: PaceTint.color(for: model.paceBand)
             )
             if let windowRangeText {
@@ -215,7 +216,8 @@ struct ForecastPopoverView: View {
         return PopoverCopy.burnBudgetLine(
             burnPerDay: forecast.dailyBurnPercent,
             budgetPerDay: forecast.safeDailyPacePercent,
-            burnReady: forecast.burnReady
+            burnReady: forecast.burnReady,
+            mode: model.burnRateMode
         )
     }
 
@@ -251,7 +253,7 @@ struct ForecastPopoverView: View {
 
     private var cycleTick: Double? {
         guard let cycle = model.cycle else { return nil }
-        return PopoverCopy.cycleRemainingFraction(now: Date(), start: cycle.start, reset: cycle.reset)
+        return PopoverCopy.cycleElapsedFraction(now: Date(), start: cycle.start, reset: cycle.reset)
     }
 
     private var footerText: String {

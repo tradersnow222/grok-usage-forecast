@@ -26,20 +26,39 @@ public enum ForecastEngine {
         let cycleLength = max(cycle.reset.timeIntervalSince(cycle.start), 1)
         let safePace = safeDailyPace(percentLeft: percentLeft, remaining: remaining)
         let rolling = rollingVelocity(inCycle, now: now)
-        let hasRollingWindow = rolling != nil
-        let isFlatOrFalling = isFlat(rolling: rolling, usagePercent: usagePercent, elapsed: elapsed)
+        let elapsedHours = elapsed / 3_600
+        let shortHistory = samplesAreShort(inCycle)
+        // A few samples over a few minutes report a zero slope. Use cycle-to-date instead.
+        // The first hour stays quiet so a brand-new cycle cannot explode.
+        let useCycleToDate = shortHistory && elapsedHours >= 1 && usagePercent > 0
+        let holdFirstHour = shortHistory && elapsedHours < 1
+        let isFlatOrFalling = holdFirstHour || (!useCycleToDate && isFlat(
+            rolling: rolling,
+            usagePercent: usagePercent,
+            elapsed: elapsed
+        ))
 
         let projectedPercentAtReset: Double
         let dailyRate: Double
-        if isFlatOrFalling {
+        if useCycleToDate {
+            dailyRate = usagePercent / elapsedHours * 24
+            let remainingDays = remaining / secondsPerDay
+            projectedPercentAtReset = clampProjected(usagePercent + dailyRate * remainingDays)
+        } else if isFlatOrFalling {
             dailyRate = 0
             projectedPercentAtReset = clampProjected(usagePercent)
         } else {
-            dailyRate = shrunkDailyBurn(
+            let shrunk = shrunkDailyBurn(
                 usagePercent: usagePercent,
                 elapsed: elapsed,
                 cycleLength: cycleLength,
                 history: history
+            )
+            dailyRate = burnThatKeepsClearRisk(
+                shrunkDaily: shrunk,
+                usagePercent: usagePercent,
+                elapsed: elapsed,
+                remaining: remaining
             )
             let remainingDays = remaining / secondsPerDay
             projectedPercentAtReset = clampProjected(usagePercent + dailyRate * remainingDays)
@@ -54,7 +73,7 @@ public enum ForecastEngine {
         } else {
             band = paceBand(for: projectedPercentAtReset)
         }
-        let basis: VelocityBasis = hasRollingWindow ? .rollingWindow : .cycleAverage
+        let basis: VelocityBasis = (!useCycleToDate && rolling != nil) ? .rollingWindow : .cycleAverage
         let level = confidence(elapsed: elapsed, cycleLength: cycleLength, hasHistory: !history.isEmpty)
         let bounds = projectionBounds(projectedPercentAtReset, confidence: level)
         let runOutAt = isFlatOrFalling ? nil : runOutDate(
@@ -63,8 +82,8 @@ public enum ForecastEngine {
             now: now,
             reset: cycle.reset
         )
-        let burnReady = !isFlatOrFalling && level != .low && dailyRate > 0
-        return labeledForecast(
+        let burnReady = !isFlatOrFalling && elapsedHours >= 1 && dailyRate > 0
+        return ForecastFormatting.labeled(
             usagePercent: usagePercent,
             percentLeft: percentLeft,
             safeDailyPacePercent: safePace,
@@ -128,6 +147,34 @@ public enum ForecastEngine {
             (partial + burn) / 2
         }
         return (ewma, historyPriorDays)
+    }
+
+    /// Under two samples, or a span under one hour, including early-cycle warm-up.
+    private static func samplesAreShort(_ snapshots: [UsageSnapshot]) -> Bool {
+        guard snapshots.count >= 2, let first = snapshots.first, let last = snapshots.last else {
+            return true
+        }
+        return last.recordedAt.timeIntervalSince(first.recordedAt) < 3_600
+    }
+
+    /// Shrinkage may blend toward a prior, but it must not hide a cycle-to-date burn
+    /// that already runs out before reset by calling the pace On Track.
+    private static func burnThatKeepsClearRisk(
+        shrunkDaily: Double,
+        usagePercent: Double,
+        elapsed: TimeInterval,
+        remaining: TimeInterval
+    ) -> Double {
+        let elapsedDays = elapsed / secondsPerDay
+        guard elapsedDays >= 1.0 / 24.0 else { return shrunkDaily }
+        let observedDaily = usagePercent / elapsedDays
+        let remainingDays = remaining / secondsPerDay
+        let rawProjected = usagePercent + observedDaily * remainingDays
+        let shrunkProjected = usagePercent + shrunkDaily * remainingDays
+        if paceBand(for: rawProjected) == .likelyToRunOut, paceBand(for: shrunkProjected) == .onTrack {
+            return finite(max(0, observedDaily), fallback: shrunkDaily)
+        }
+        return shrunkDaily
     }
 
     private static func isFlat(rolling: Double?, usagePercent: Double, elapsed: TimeInterval) -> Bool {
@@ -222,53 +269,5 @@ public enum ForecastEngine {
         }
         let isBeforeReset = runOutAt.timeIntervalSince(reset) < -0.001
         return isBeforeReset ? runOutAt : nil
-    }
-
-    private static func labeledForecast(
-        usagePercent: Double,
-        percentLeft: Double,
-        safeDailyPacePercent: Double,
-        dailyBurnPercent: Double,
-        burnReady: Bool,
-        band: PaceBand,
-        basis: VelocityBasis,
-        projectedPercentAtReset: Double,
-        confidence: ForecastConfidence,
-        lowerBoundPercent: Double,
-        upperBoundPercent: Double,
-        runOutAt: Date?,
-        reset: Date,
-        now: Date
-    ) -> Forecast {
-        let compactLabel = ForecastDisplay.compactMenuLabel(percentLeft)
-        let menuLabel = MenuBarCopy.menuLabel(
-            percentLeft: percentLeft,
-            band: band,
-            runOutAt: runOutAt,
-            now: now
-        )
-        let heroTitle = runOutAt.map(ForecastFormatting.shortDayTime) ?? "On Track"
-        let finishWhen = ForecastFormatting.dayTimeWithMinutes(reset)
-        let projectedFinishText = "Projected \(ForecastFormatting.roundedPercent(projectedPercentAtReset))% by \(finishWhen)"
-        let resetCountdownText = ForecastFormatting.countdown(from: now, until: reset)
-        return Forecast(
-            usagePercent: usagePercent,
-            percentLeft: percentLeft,
-            safeDailyPacePercent: safeDailyPacePercent,
-            dailyBurnPercent: dailyBurnPercent,
-            burnReady: burnReady,
-            band: band,
-            basis: basis,
-            projectedPercentAtReset: projectedPercentAtReset,
-            confidence: confidence,
-            lowerBoundPercent: lowerBoundPercent,
-            upperBoundPercent: upperBoundPercent,
-            runOutAt: runOutAt,
-            menuLabel: menuLabel,
-            compactLabel: compactLabel,
-            heroTitle: heroTitle,
-            projectedFinishText: projectedFinishText,
-            resetCountdownText: resetCountdownText
-        )
     }
 }

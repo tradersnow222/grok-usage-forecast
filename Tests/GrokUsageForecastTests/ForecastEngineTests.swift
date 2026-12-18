@@ -68,9 +68,10 @@ final class ForecastEngineTests: XCTestCase {
             cycle: cycle,
             now: now
         )
-        XCTAssertEqual(forecast.compactLabel, "88%")
-        XCTAssertEqual(forecast.menuLabel, "88% left · Safe")
+        XCTAssertEqual(forecast.compactLabel, "12%")
+        XCTAssertEqual(forecast.menuLabel, "12% used · Burning 12%/day")
         XCTAssertEqual(forecast.heroTitle, "On Track")
+        XCTAssertFalse(forecast.menuLabel.contains("Safe"))
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
@@ -78,18 +79,20 @@ final class ForecastEngineTests: XCTestCase {
     func testMenuLabelRunOutOnTheHour() {
         let forecast = runOutForecast(hour: 21, minute: 51, second: 44)
         XCTAssertNotNil(forecast.runOutAt)
-        XCTAssertEqual(forecast.compactLabel, "16%")
-        XCTAssertEqual(forecast.menuLabel, "16% left · Runs out today")
+        XCTAssertEqual(forecast.compactLabel, "84%")
+        XCTAssertTrue(forecast.menuLabel.hasPrefix("84% used · Burning "))
+        XCTAssertTrue(forecast.menuLabel.hasSuffix("%/day"))
         XCTAssertFalse(forecast.heroTitle.isEmpty)
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
+        XCTAssertFalse(forecast.menuLabel.contains("Safe"))
     }
 
     func testMenuLabelRunOutWithMinutes() {
         let forecast = runOutForecast(hour: 21, minute: 0, second: 0)
         XCTAssertNotNil(forecast.runOutAt)
-        XCTAssertEqual(forecast.compactLabel, "16%")
-        XCTAssertEqual(forecast.menuLabel, "16% left · Runs out today")
+        XCTAssertEqual(forecast.compactLabel, "84%")
+        XCTAssertTrue(forecast.menuLabel.hasPrefix("84% used · Burning "))
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
@@ -136,8 +139,9 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertEqual(forecast.basis, .rollingWindow)
         XCTAssertEqual(forecast.band, .onTrack)
         XCTAssertEqual(forecast.projectedPercentAtReset, 30, accuracy: 0.000_001)
-        XCTAssertEqual(forecast.menuLabel, "70% left · Safe")
-        XCTAssertEqual(forecast.compactLabel, "70%")
+        XCTAssertEqual(forecast.menuLabel, "30% used · On track")
+        XCTAssertEqual(forecast.compactLabel, "30%")
+        XCTAssertFalse(forecast.menuLabel.contains("Safe"))
         XCTAssertNil(forecast.runOutAt)
     }
 
@@ -167,8 +171,8 @@ final class ForecastEngineTests: XCTestCase {
             UsageSnapshot(recordedAt: now, usagePercent: 100)
         ]
         let forecast = ForecastEngine.forecast(snapshots: snapshots, cycle: cycle, now: now)
-        XCTAssertEqual(forecast.menuLabel, "0% left · Out")
-        XCTAssertEqual(forecast.compactLabel, "0%")
+        XCTAssertEqual(forecast.menuLabel, "100% used · Out")
+        XCTAssertEqual(forecast.compactLabel, "100%")
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: forecast.band, percentLeft: forecast.percentLeft),
             "Usage is at the limit"
@@ -176,12 +180,76 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertFalse(forecast.menuLabel.contains("On track"))
     }
 
+    func testShortHistoryUsesCycleToDateBurn() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let hour: TimeInterval = 3_600
+        let elapsed = 30 * hour
+        let cycleLength = 7 * 24 * hour
+        let cycle = CycleWindow(
+            start: now.addingTimeInterval(-elapsed),
+            reset: now.addingTimeInterval(cycleLength - elapsed)
+        )
+        let snapshots = [
+            UsageSnapshot(recordedAt: now.addingTimeInterval(-180), usagePercent: 28),
+            UsageSnapshot(recordedAt: now, usagePercent: 28)
+        ]
+        let history = [
+            CycleArchive(
+                start: cycle.start.addingTimeInterval(-cycleLength),
+                reset: cycle.start,
+                finalUsagePercent: 20,
+                dailyBurnPercent: 2
+            )
+        ]
+        let forecast = ForecastEngine.forecast(snapshots: snapshots, cycle: cycle, now: now, history: history)
+        XCTAssertEqual(forecast.usagePercent, 28, accuracy: 0.001)
+        XCTAssertEqual(forecast.dailyBurnPercent, 22.4, accuracy: 0.01)
+        XCTAssertEqual(forecast.band, .likelyToRunOut)
+        XCTAssertEqual(forecast.basis, .cycleAverage)
+        XCTAssertTrue(forecast.burnReady)
+        let runOut = forecast.runOutAt ?? .distantFuture
+        XCTAssertNotNil(forecast.runOutAt)
+        XCTAssertEqual(runOut.timeIntervalSince(now) / hour, 72 / (28.0 / 30.0), accuracy: 0.2)
+        XCTAssertLessThan(runOut, cycle.reset)
+        XCTAssertEqual(forecast.menuLabel, "28% used · Burning 22%/day")
+        XCTAssertEqual(forecast.compactLabel, "28%")
+        XCTAssertEqual(PopoverCopy.statusLabel(for: forecast.band), "At Risk")
+        XCTAssertFalse(forecast.menuLabel.contains("Safe"))
+        XCTAssertFalse(forecast.menuLabel.contains("On track"))
+        XCTAssertFalse(forecast.menuLabel.contains("—"))
+        XCTAssertFalse(forecast.menuLabel.contains("–"))
+    }
+
+    func testCycleToDateWaitsUntilOneHour() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cycle = CycleWindow(
+            start: now.addingTimeInterval(-30 * 60),
+            reset: now.addingTimeInterval(7 * 24 * 3_600)
+        )
+        let forecast = ForecastEngine.forecast(
+            snapshots: [UsageSnapshot(recordedAt: now, usagePercent: 28)],
+            cycle: cycle,
+            now: now
+        )
+        XCTAssertEqual(forecast.dailyBurnPercent, 0, accuracy: 0.001)
+        XCTAssertFalse(forecast.burnReady)
+        XCTAssertEqual(forecast.band, .onTrack)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 28, accuracy: 0.001)
+        XCTAssertNil(forecast.runOutAt)
+        XCTAssertEqual(forecast.menuLabel, "28% used · On track")
+        XCTAssertFalse(forecast.menuLabel.contains("Safe"))
+    }
+
     private func midpointForecast(usagePercent: Double) -> Forecast {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let day: TimeInterval = 86_400
-        let cycle = CycleWindow(start: now.addingTimeInterval(-10 * day), reset: now.addingTimeInterval(10 * day))
+        let start = now.addingTimeInterval(-10 * day)
+        let cycle = CycleWindow(start: start, reset: now.addingTimeInterval(10 * day))
         return ForecastEngine.forecast(
-            snapshots: [UsageSnapshot(recordedAt: now, usagePercent: usagePercent)],
+            snapshots: [
+                UsageSnapshot(recordedAt: start, usagePercent: 0),
+                UsageSnapshot(recordedAt: now, usagePercent: usagePercent)
+            ],
             cycle: cycle,
             now: now
         )

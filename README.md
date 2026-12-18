@@ -1,6 +1,6 @@
 # Grok Usage Forecast
 
-Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows percent left in the menu bar. The popover and the macOS widget lead with percent left and a safe daily pace.
+Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows percent used in the menu bar. The popover and the macOS widget lead with percent used and the burn rate.
 
 ## Install
 
@@ -52,7 +52,7 @@ Grok Usage Forecast stays on your Mac.
 
 The cycle stays empty unless the dashboard includes real billing dates, or a single reset that falls inside the next 7 days. The app does not invent a UTC calendar month.
 
-Observed daily burn is shrunk toward past cycles with an exponential moving average. The first hours of a cycle get a lower weight, so a short burst does not get projected straight to the reset. With no past cycles, a neutral prior keeps that early reading from running away.
+When only a sample or two exist, or they span less than an hour, burn falls back to cycle-to-date usage divided by hours since the cycle started. That fallback waits until one hour has elapsed. With a longer local history, observed daily burn is shrunk toward past cycles with an exponential moving average. Shrinkage does not relabel a clear run-out as On Track.
 
 A rolling window over the last 6 hours still marks the forecast basis once two snapshots exist in that window. The projected percent at reset sets the pace:
 
@@ -60,7 +60,7 @@ A rolling window over the last 6 hours still marks the forecast basis once two s
 - Tight Pace: from 85 up to but not including 100.
 - Likely to Run Out: 100 or more.
 
-The menu bar, popover, and widget lead with percent left and the safe daily pace, for example `86% left` and `Safe pace 14.3%/day`. Compact mode shows the percent only. When the reset window is still unknown, percent left can still show from the current reading, safe pace stays hidden, and the copy is `Syncing reset window...`.
+The menu bar, popover, and widget lead with percent used. The default menu bar reads `28% used · Burning 18%/day`. Compact mode shows the percent only, for example `28%`. Settings can switch the burn unit to `/hr` or `Run-out`. Pace labels are On Track, Watch, and At Risk. When the reset window is still unknown, the copy is `Syncing reset window...`.
 
 ## Rate limits
 
@@ -76,7 +76,7 @@ Refresh pauses while the Mac sleeps or the screen is locked, then runs once on r
 
 - A single snapshot uses cycle-average velocity only. Rolling velocity needs two or more snapshots.
 - A projection of 85 is Tight Pace. A projection under 85 is On Track. A projection of 100 or more is Likely to Run Out.
-- The menu bar leads with percent left and the safe daily pace. Compact mode shows the percent only.
+- The menu bar leads with percent used and the burn rate. Compact mode shows the percent only.
 - 1 minute and 2 minute refresh intervals stay opt-in. The default remains 5 minutes.
 - The SPA HTML shell load is never conditional, even when an ETag or Last-Modified value is stored.
 - HTTP 429 and HTTP 5xx back off up to 15 minutes instead of keeping the normal interval.
