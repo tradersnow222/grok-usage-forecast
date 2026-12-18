@@ -212,6 +212,8 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     private func wireServices() {
         session.delegate = self
         presenter.attach(session.webView)
+        // Next turn: ordering a window here re-enters SwiftUI layout and aborts.
+        presenter.schedulePark()
         presenter.onClose = { [weak self] in self?.session.closePopups() }
         coordinator.onFire = { [weak self] in
             self?.refresh()
@@ -242,7 +244,10 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         }
         if isSignedIn {
             recompute(now: Date())
-            refresh()
+            // After park. session.load publishes during this call, so it must not run inside init.
+            DispatchQueue.main.async { [weak self] in
+                self?.refresh()
+            }
         } else {
             publishWidgetSnapshot(now: Date())
         }
@@ -256,6 +261,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             lastModified: coordinator.lastModified
         )
         isRefreshing = true
+        presenter.schedulePark()
         session.load(
             eTag: validators.eTag,
             lastModified: validators.lastModified,
