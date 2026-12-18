@@ -66,6 +66,7 @@ extension UsageForecastModel {
     }
 
     func recompute(now: Date) {
+        defer { publishWidgetSnapshot(now: now) }
         guard isSignedIn, let cycle else {
             forecast = nil
             sparkSamples = []

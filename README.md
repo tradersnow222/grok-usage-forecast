@@ -1,6 +1,6 @@
 # Grok Usage Forecast
 
-Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows a short status in the menu bar.
+Grok Usage Forecast is a macOS menu bar app that estimates whether your Grok usage will last until the current cycle resets. It runs on your Mac, reads usage from the cursor.com dashboard (that page redirects to grok.com), and shows percent left in the menu bar. The popover and the macOS widget lead with percent left and a safe daily pace.
 
 ## Install
 
@@ -60,7 +60,7 @@ The projected percent at reset sets the pace:
 - Tight Pace: from 85 up to but not including 100.
 - Likely to Run Out: 100 or more.
 
-The menu shows the current percent and either `On Track` or `Out`. `Out` also includes the local day and time. Example shapes: `79% · On Track` and `79% · Out Wed 11 PM`.
+The menu bar shows percent left, for example `86% left`. Compact mode shows the percent only. The popover leads with percent left and the safe daily pace, for example `Safe pace 14.3%/day`. When the reset window is still unknown, the popover and widget say `Syncing reset window...`.
 
 ## Rate limits
 
@@ -76,7 +76,7 @@ Refresh pauses while the Mac sleeps or the screen is locked, then runs once on r
 
 - A single snapshot uses cycle-average velocity only. Rolling velocity needs two or more snapshots.
 - A projection of 85 is Tight Pace. A projection under 85 is On Track. A projection of 100 or more is Likely to Run Out.
-- The menu uses `On Track` or `Out`. Only `Out` adds the local day and time.
+- The menu bar leads with percent left. Compact mode shows the percent only.
 - 1 minute and 2 minute refresh intervals stay opt-in. The default remains 5 minutes.
 - With no stored ETag or Last-Modified value, the request is not conditional.
 - HTTP 429 and HTTP 5xx back off up to 15 minutes instead of keeping the normal interval.

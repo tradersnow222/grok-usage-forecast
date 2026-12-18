@@ -1,6 +1,6 @@
 import Foundation
 
-// KISS: pure decisions the app uses for refresh, reconnect, and widget placement.
+// KISS: pure decisions the app uses for refresh and reconnect.
 public enum RefreshPolicy {
     public static func conditionalValidators(
         forecastLoaded: Bool,
@@ -23,31 +23,5 @@ public enum RefreshPolicy {
 public enum NetworkRefreshGate {
     public static func shouldRefresh(previousSatisfied: Bool?, nowSatisfied: Bool) -> Bool {
         previousSatisfied == false && nowSatisfied
-    }
-}
-
-public enum WidgetPlacement {
-    public static func origin(
-        savedX: Double?,
-        savedY: Double?,
-        width: Double,
-        height: Double,
-        visibleX: Double,
-        visibleY: Double,
-        visibleWidth: Double,
-        visibleHeight: Double,
-        margin: Double = 24
-    ) -> (x: Double, y: Double) {
-        let defaultX = visibleX + visibleWidth - width - margin
-        let defaultY = visibleY + visibleHeight - height - margin
-        var x = savedX ?? defaultX
-        var y = savedY ?? defaultY
-        let minX = visibleX
-        let minY = visibleY
-        let maxX = visibleX + max(0, visibleWidth - width)
-        let maxY = visibleY + max(0, visibleHeight - height)
-        x = min(max(x, minX), maxX)
-        y = min(max(y, minY), maxY)
-        return (x, y)
     }
 }

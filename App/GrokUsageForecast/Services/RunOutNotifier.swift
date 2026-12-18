@@ -1,4 +1,5 @@
 import Foundation
+import GrokUsageForecast
 import OSLog
 import UserNotifications
 
@@ -28,7 +29,7 @@ struct RunOutNotifier {
 
     private func post(runOutAt: Date?) {
         let content = UNMutableNotificationContent()
-        content.title = "Grok Usage Forecast"
+        content.title = AppBranding.displayName
         content.body = body(runOutAt: runOutAt)
         let request = UNNotificationRequest(
             identifier: UUID().uuidString,
