@@ -3,25 +3,24 @@ import GrokUsageForecast
 import WebKit
 
 // KISS: a normal foreground window while signing in, then back to a menu bar app.
+// Do not create or order an NSWindow inside attach. That runs during SwiftUI init.
 final class SignInPresenter: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private weak var webView: WKWebView?
     private var didPromote = false
+    private var isPresenting = false
+    private var isParked = false
     // Called whenever the sign-in window closes, so open OAuth popups close too.
     var onClose: (() -> Void)?
 
     func attach(_ webView: WKWebView) {
-        let window = makeWindow()
-        window.contentView = webView
-        window.initialFirstResponder = webView
-        self.window = window
         self.webView = webView
-        // Keep the web view in an ordered window so background redirects are not suspended.
-        park()
     }
 
     func show() {
-        guard let window else { return }
+        let window = ensureWindow()
+        isPresenting = true
+        isParked = false
         installEditMenu()
         if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
@@ -40,24 +39,53 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
 
     func close() {
         onClose?()
+        isPresenting = false
         park()
         restorePolicy()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         onClose?()
+        isPresenting = false
         park()
         restorePolicy()
         return false
     }
 
-    /// Ordered in, off screen, full size. orderOut suspends the hidden WKWebView and stalls SSO redirects.
+    /// Next main-queue turn, after SwiftUI init and layout. Also used when a background load starts.
+    func schedulePark() {
+        DispatchQueue.main.async { [weak self] in
+            self?.park()
+        }
+    }
+
+    /// Off-screen plain NSWindow with only the WKWebView.
+    /// orderOut suspends hidden loads. orderBack keeps them running and does not take focus.
+    /// No-op while the sign-in window is visible.
     private func park() {
-        guard let window else { return }
+        let action = SignInParking.decision(
+            isPresenting: isPresenting,
+            isParked: isParked,
+            hasWebView: webView != nil
+        )
+        guard action == .parkOffscreen else { return }
+        let window = ensureWindow()
         window.ignoresMouseEvents = true
         window.alphaValue = 0
         window.setFrame(NSRect(x: -3200, y: -3200, width: 960, height: 720), display: false)
-        window.orderFrontRegardless()
+        window.orderBack(nil)
+        isParked = true
+    }
+
+    private func ensureWindow() -> NSWindow {
+        if let window {
+            return window
+        }
+        let window = makeWindow()
+        window.contentView = webView
+        window.initialFirstResponder = webView
+        self.window = window
+        return window
     }
 
     private func restorePolicy() {
@@ -68,7 +96,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 720),
+            contentRect: NSRect(x: -3200, y: -3200, width: 960, height: 720),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
