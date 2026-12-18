@@ -36,6 +36,10 @@ extension DashboardSession {
             settleParsed(parsed)
             return
         }
+        if cookieGracePending, let pageURL = webView.url, DashboardURL.isIntermediateHop(pageURL, domLength: document.text.count) {
+            publish(document.text.isEmpty ? "Waiting for usage" : "No usage percent yet")
+            return
+        }
         guard isLast, !stalled else {
             publish(document.text.isEmpty ? "Waiting for the page" : "No usage percent yet")
             return
@@ -107,6 +111,94 @@ extension DashboardSession {
         settled = true
         held.clear()
         delegate?.dashboardSessionDidParse(dashboard, at: Date())
+    }
+
+    func captureCookieChain(urlString: String, body: Data) {
+        let lowered = urlString.lowercased()
+        guard lowered.contains("cookie-chain") || lowered.contains("accounts.spacexsi.com") else { return }
+        if let destination = DashboardURL.cookieChainDestination(in: body) {
+            cookieDestination = destination
+        }
+    }
+
+    func scheduleCookieChainGrace() {
+        guard !cookieGracePending else { return }
+        cookieGracePending = true
+        pollGeneration += 1
+        let generation = pollGeneration
+        let token = loadToken
+        for delay in [1.0, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.poll(token: token, generation: generation, isLast: false)
+            }
+        }
+        let grace = DashboardURL.cookieChainGraceSeconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + grace) { [weak self] in
+            self?.followCookieChainIfStuck(token: token, generation: generation)
+        }
+    }
+
+    func followCookieChainIfStuck(token: Int, generation: Int) {
+        guard token == loadToken, generation == pollGeneration, !settled else { return }
+        cookieGracePending = false
+        let destination = DashboardURL.navigationAfterCookieChain(
+            pageURL: webView.url,
+            domLength: domTextLength,
+            destination: cookieDestination
+        )
+        if let destination, !followedCookieChain {
+            followedCookieChain = true
+            note("cookie-chain dest")
+            beginNavigation(
+                destination,
+                clearingFollow: false,
+                cachePolicy: .reloadIgnoringLocalCacheData,
+                eTag: nil,
+                lastModified: nil
+            )
+            return
+        }
+        if let url = webView.url, DashboardURL.isIntermediateHop(url, domLength: domTextLength) {
+            schedulePolls()
+        }
+    }
+
+    func beginNavigation(
+        _ url: URL,
+        clearingFollow: Bool,
+        cachePolicy: URLRequest.CachePolicy,
+        eTag: String?,
+        lastModified: String?
+    ) {
+        if clearingFollow {
+            followedCookieChain = false
+            didReloadShellAfterNotModified = false
+        }
+        activeLoadURL = url
+        loadToken += 1
+        pollGeneration += 1
+        settled = false
+        stalled = false
+        payloadCount = 0
+        notes = []
+        domTextLength = 0
+        domSample = ""
+        httpStatus = nil
+        held.clear()
+        payloadSchemas = [:]
+        cookieDestination = nil
+        cookieGracePending = false
+        var request = URLRequest(url: url)
+        request.cachePolicy = cachePolicy
+        let headers = RefreshPolicy.spaShellConditionalHeaders(eTag: eTag, lastModified: lastModified)
+        if let match = headers["If-None-Match"], !match.isEmpty {
+            request.setValue(match, forHTTPHeaderField: "If-None-Match")
+        }
+        if let since = headers["If-Modified-Since"], !since.isEmpty {
+            request.setValue(since, forHTTPHeaderField: "If-Modified-Since")
+        }
+        publish("Loading")
+        webView.load(request)
     }
 
     func settle(_ failure: DashboardLoadFailure) {

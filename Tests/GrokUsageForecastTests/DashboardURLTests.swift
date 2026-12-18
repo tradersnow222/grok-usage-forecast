@@ -24,6 +24,82 @@ final class DashboardURLTests: XCTestCase {
     func testEntryURLStaysOnCursorDashboard() {
         XCTAssertEqual(DashboardURL.entryURL.absoluteString, "https://cursor.com/dashboard?tab=usage")
         XCTAssertTrue(DashboardURL.isDashboard(DashboardURL.entryURL))
+        XCTAssertEqual(DashboardURL.preferredUsageURL.absoluteString, "https://grok.com/dashboard/usage")
+    }
+
+    func testPreferredDashboardURLAndSignOutFallback() {
+        let grok = url("https://grok.com/dashboard/usage")
+        XCTAssertEqual(DashboardURL.loadURL(remembered: grok), grok)
+        XCTAssertEqual(
+            DashboardURL.rememberableDashboardURL(url("https://grok.com/dashboard/usage?from=sso")),
+            grok
+        )
+        XCTAssertEqual(DashboardURL.loadURL(remembered: nil), DashboardURL.entryURL)
+        XCTAssertEqual(DashboardURL.loadURL(remembered: url("https://evil.example/dashboard/usage")), DashboardURL.entryURL)
+        XCTAssertEqual(DashboardURL.loadURL(remembered: url("https://accounts.spacexsi.com/cookie-chain")), DashboardURL.entryURL)
+        XCTAssertEqual(DashboardURL.urlAfterSignOut(), DashboardURL.entryURL)
+        XCTAssertEqual(DashboardURL.loadURL(remembered: nil), DashboardURL.urlAfterSignOut())
+    }
+
+    func testCookieChainDetectionAndAllowedDest() {
+        let hop = url("https://accounts.spacexsi.com/cookie-chain")
+        let api = url("https://accounts.spacexsi.com/api/cookie-chain")
+        XCTAssertTrue(DashboardURL.isCookieChainURL(hop))
+        XCTAssertTrue(DashboardURL.isCookieChainURL(api))
+        XCTAssertTrue(DashboardURL.isIntermediateHop(hop, domLength: 0))
+        XCTAssertFalse(DashboardURL.isDashboard(hop))
+        XCTAssertFalse(DashboardURL.isDashboard(api))
+
+        let allowed = #"{"dest":"https://grok.com/dashboard/usage","hops":["https://accounts.spacexsi.com/cookie-chain"]}"#
+        XCTAssertEqual(
+            DashboardURL.cookieChainDestination(in: Data(allowed.utf8)),
+            url("https://grok.com/dashboard/usage")
+        )
+        let nested = #"{"destination":{"url":"https://cursor.com/dashboard?tab=usage"}}"#
+        XCTAssertEqual(
+            DashboardURL.cookieChainDestination(in: Data(nested.utf8)),
+            url("https://cursor.com/dashboard?tab=usage")
+        )
+
+        let evil = #"{"dest":"https://evil.example/dashboard/usage","hops":[]}"#
+        XCTAssertNil(DashboardURL.cookieChainDestination(in: Data(evil.utf8)))
+        let login = #"{"dest":"https://grok.com/login"}"#
+        XCTAssertNil(DashboardURL.cookieChainDestination(in: Data(login.utf8)))
+        let chainDest = #"{"dest":"https://accounts.spacexsi.com/cookie-chain"}"#
+        XCTAssertNil(DashboardURL.cookieChainDestination(in: Data(chainDest.utf8)))
+
+        let grok = url("https://grok.com/dashboard/usage")
+        XCTAssertEqual(
+            DashboardURL.navigationAfterCookieChain(pageURL: hop, domLength: 0, destination: grok),
+            grok
+        )
+        XCTAssertEqual(
+            DashboardURL.navigationAfterCookieChain(pageURL: api, domLength: 0, destination: url("https://evil.example/phish")),
+            DashboardURL.preferredUsageURL
+        )
+        XCTAssertNil(DashboardURL.navigationAfterCookieChain(pageURL: hop, domLength: 40, destination: grok))
+        XCTAssertNil(
+            DashboardURL.navigationAfterCookieChain(
+                pageURL: url("https://authenticator.cursor.sh/login"),
+                domLength: 0,
+                destination: nil
+            )
+        )
+    }
+
+    func testDirectLoadFallsBackToEntryOnSignIn() {
+        let login = url("https://authenticator.cursor.sh/login")
+        XCTAssertTrue(DashboardURL.isSignInURL(login))
+        XCTAssertTrue(DashboardURL.shouldFallbackToEntry(pageURL: login, attemptedDirect: true, alreadyFellBack: false))
+        XCTAssertFalse(DashboardURL.shouldFallbackToEntry(pageURL: login, attemptedDirect: true, alreadyFellBack: true))
+        XCTAssertFalse(DashboardURL.shouldFallbackToEntry(pageURL: login, attemptedDirect: false, alreadyFellBack: false))
+        XCTAssertFalse(
+            DashboardURL.shouldFallbackToEntry(
+                pageURL: url("https://grok.com/dashboard/usage"),
+                attemptedDirect: true,
+                alreadyFellBack: false
+            )
+        )
     }
 
     func testUsageAPIPath() {

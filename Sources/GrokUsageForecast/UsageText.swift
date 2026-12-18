@@ -41,7 +41,8 @@ enum UsageText {
             cycleStart = nil
             cycleReset = nil
         }
-        let reset = cycleReset ?? resetInDays(in: collapsed, now: now)
+        let explicit = ResetPhrase.date(in: collapsed, now: now)
+        let reset = explicit ?? cycleReset ?? resetInDays(in: collapsed, now: now)
         return ParsedDashboard(usagePercent: usagePercent, cycleStart: cycleStart, cycleReset: reset)
     }
 

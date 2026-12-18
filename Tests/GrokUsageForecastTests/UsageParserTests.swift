@@ -85,6 +85,51 @@ final class UsageParserTests: XCTestCase {
         XCTAssertEqual(parsed.usagePercent, 60, accuracy: 0.001)
     }
 
+    func testBillingDatesAsISOAndEpoch() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let json = """
+        {
+          "planUsage": { "includedSpend": 386, "limit": 2000 },
+          "billingCycleStart": "2026-12-01T00:00:00.000Z",
+          "billingCycleEnd": 1798761600
+        }
+        """
+        let parsed = try XCTUnwrap(UsageParser.parseJSON(Data(json.utf8), now: now))
+        XCTAssertEqual(parsed.usagePercent, 19.3, accuracy: 0.001)
+        XCTAssertEqual(parsed.cycleStart, ISO8601DateFormatter().date(from: "2026-12-01T00:00:00Z"))
+        XCTAssertEqual(parsed.cycleReset, Date(timeIntervalSince1970: 1_798_761_600))
+        let window = CycleWindow.resolve(start: parsed.cycleStart, reset: parsed.cycleReset, now: now)
+        XCTAssertEqual(window?.start, parsed.cycleStart)
+        XCTAssertEqual(window?.reset, parsed.cycleReset)
+    }
+
+    func testResetPhrasesResolveAWindow() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 18, minute: 12))!
+
+        let hours = try XCTUnwrap(UsageParser.parseHTML("Included usage 19.3%. Resets in 6 hours", now: now))
+        XCTAssertEqual(hours.usagePercent, 19.3, accuracy: 0.001)
+        XCTAssertEqual(hours.cycleReset, now.addingTimeInterval(6 * 3_600))
+        XCTAssertNotNil(CycleWindow.resolve(start: hours.cycleStart, reset: hours.cycleReset, now: now))
+
+        let mixed = try XCTUnwrap(UsageParser.parseHTML("Grok usage 19.3%. Resets in 2 hours 15 minutes", now: now))
+        XCTAssertEqual(mixed.cycleReset, now.addingTimeInterval(2 * 3_600 + 15 * 60))
+
+        let monthDay = try XCTUnwrap(UsageParser.parseHTML("Included usage 19.3%. Resets Dec 24", now: now))
+        let dec24 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24))!
+        XCTAssertEqual(monthDay.cycleReset, dec24)
+        XCTAssertNotNil(CycleWindow.resolve(start: monthDay.cycleStart, reset: monthDay.cycleReset, now: now))
+
+        let weekday = try XCTUnwrap(UsageParser.parseHTML("Grok usage 19.3%. Resets Mon", now: now))
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21))!
+        XCTAssertEqual(weekday.cycleReset, monday)
+        XCTAssertEqual(
+            CycleWindow.resolve(start: weekday.cycleStart, reset: weekday.cycleReset, now: now)?.reset,
+            monday
+        )
+    }
+
     func testResetInDays() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let text = "Grok usage 15%. Resets in 12 days."

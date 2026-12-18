@@ -12,6 +12,7 @@ enum DashboardLoadFailure {
 
 protocol DashboardSessionDelegate: AnyObject {
     func dashboardSessionDidReachDashboard()
+    func dashboardSessionDidResolveDashboard(_ url: URL)
     func dashboardSessionDidParse(_ dashboard: ParsedDashboard, at date: Date)
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure)
     func dashboardSessionDidStall()
@@ -48,6 +49,12 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     var held = HeldUsageParse()
     var payloadSchemas: [String: String] = [:]
     var didReloadShellAfterNotModified = false
+    var activeLoadURL = DashboardURL.entryURL
+    var attemptedDirect = false
+    var fellBackToEntry = false
+    var followedCookieChain = false
+    var cookieDestination: URL?
+    var cookieGracePending = false
     private var popups: [ObjectIdentifier: OAuthPopup] = [:]
 
     override init() {
@@ -69,32 +76,17 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.allowsBackForwardNavigationGestures = true
     }
 
-    func load(eTag: String?, lastModified: String?) {
-        // cursor.com redirects to grok.com. Keeping this entry URL preserves existing cursor.com cookies.
-        let url = DashboardURL.entryURL
-        loadToken += 1
-        pollGeneration += 1
-        settled = false
-        stalled = false
-        payloadCount = 0
-        notes = []
-        domTextLength = 0
-        domSample = ""
-        httpStatus = nil
-        held.clear()
-        payloadSchemas = [:]
-        didReloadShellAfterNotModified = false
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let headers = RefreshPolicy.spaShellConditionalHeaders(eTag: eTag, lastModified: lastModified)
-        if let match = headers["If-None-Match"], !match.isEmpty {
-            request.setValue(match, forHTTPHeaderField: "If-None-Match")
-        }
-        if let since = headers["If-Modified-Since"], !since.isEmpty {
-            request.setValue(since, forHTTPHeaderField: "If-Modified-Since")
-        }
-        publish("Loading")
-        webView.load(request)
+    func load(eTag: String?, lastModified: String?, rememberedDashboard: URL?) {
+        let url = DashboardURL.loadURL(remembered: rememberedDashboard)
+        attemptedDirect = url != DashboardURL.entryURL
+        fellBackToEntry = false
+        beginNavigation(
+            url,
+            clearingFollow: true,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            eTag: eTag,
+            lastModified: lastModified
+        )
     }
 
     func clearDataStore(completion: @escaping () -> Void) {
@@ -139,6 +131,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
            let summary = UsageLoadDiagnostic.schemaSummary(of: bodyData) {
             payloadSchemas[path] = summary
         }
+        captureCookieChain(urlString: captured.url, body: bodyData)
         let parsed = UsageParser.parseJSON(bodyData, now: Date())
             ?? (interesting ? UsageParser.parseHTML(captured.body, now: Date()) : nil)
         switch held.receive(parsed: parsed, pageURL: webView.url, payloadPath: path) {
@@ -175,7 +168,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             case .reloadForLiveUsage:
                 decisionHandler(.cancel)
                 didReloadShellAfterNotModified = true
-                var request = URLRequest(url: DashboardURL.entryURL)
+                var request = URLRequest(url: activeLoadURL)
                 request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                 webView.load(request)
             case .failed:
@@ -216,6 +209,32 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
         guard let url = webView.url else { return }
+        if DashboardURL.shouldFallbackToEntry(
+            pageURL: url,
+            attemptedDirect: attemptedDirect || followedCookieChain,
+            alreadyFellBack: fellBackToEntry
+        ) {
+            fellBackToEntry = true
+            followedCookieChain = false
+            note("direct load redirected to sign-in")
+            beginNavigation(
+                DashboardURL.entryURL,
+                clearingFollow: true,
+                cachePolicy: .reloadIgnoringLocalCacheData,
+                eTag: nil,
+                lastModified: nil
+            )
+            return
+        }
+        // A cookie-chain didFinish is not the dashboard. Wait out the hop, then follow dest.
+        if DashboardURL.isIntermediateHop(url, domLength: 0) {
+            publish("Waiting for usage")
+            scheduleCookieChainGrace()
+            return
+        }
+        if let resolved = DashboardURL.rememberableDashboardURL(url) {
+            delegate?.dashboardSessionDidResolveDashboard(resolved)
+        }
         if DashboardURL.isDashboard(url) {
             delegate?.dashboardSessionDidReachDashboard()
             if replayHeldParse() { return }
