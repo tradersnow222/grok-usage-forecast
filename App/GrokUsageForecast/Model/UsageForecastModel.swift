@@ -27,7 +27,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     let notifier = RunOutNotifier()
     let logger = Logger(subsystem: "grok-usage-forecast", category: "forecast")
     private var acceptsDashboard = true
-    private var ignoredNotModified = false
 
     init() {
         let preferences = AppPreferences()
@@ -107,6 +106,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         forecast = nil
         sparkSamples = []
         diagnostic = UsageLoadDiagnostic()
+        publishWidgetSnapshot()
     }
 
     func refresh() {
@@ -160,20 +160,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         guard acceptsDashboard else { return }
         applyParsed(dashboard, at: date)
         presenter.close()
-    }
-
-    func dashboardSessionDidConfirmUnchanged() {
-        guard acceptsDashboard else { return }
-        if !RefreshPolicy.acceptsNotModified(forecastLoaded: forecast != nil), !ignoredNotModified {
-            ignoredNotModified = true
-            diagnostic = diagnostic.withOutcome("HTTP 304 with no forecast. Reloading.")
-            logDiagnostic()
-            session.load(eTag: nil, lastModified: nil)
-            return
-        }
-        isRefreshing = false
-        coordinator.recordSuccess()
-        recompute(now: Date())
     }
 
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure) {
@@ -236,6 +222,8 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         if isSignedIn {
             recompute(now: Date())
             refresh()
+        } else {
+            publishWidgetSnapshot()
         }
         widget.sync(visible: showsDesktopWidget, model: self)
     }
@@ -247,7 +235,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             eTag: coordinator.eTag,
             lastModified: coordinator.lastModified
         )
-        ignoredNotModified = false
         isRefreshing = true
         session.load(eTag: validators.eTag, lastModified: validators.lastModified)
     }

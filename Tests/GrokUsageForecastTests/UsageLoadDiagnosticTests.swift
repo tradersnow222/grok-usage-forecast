@@ -122,6 +122,47 @@ final class UsageLoadDiagnosticTests: XCTestCase {
         XCTAssertFalse(settled.debugText().contains("schemas:"))
     }
 
+    func testSchemaSummaryCapsDepthAndSizeAndRedactsIdentifierKeys() throws {
+        let nested = """
+        {"a":{"b":{"c":{"d":{"e":{"secretLeaf":1}}}}}}
+        """
+        let deep = try XCTUnwrap(UsageLoadDiagnostic.schemaSummary(of: Data(nested.utf8)))
+        XCTAssertFalse(deep.contains("secretLeaf"))
+        XCTAssertTrue(deep.contains("object"))
+
+        let identified = """
+        {
+          "550e8400-e29b-41d4-a716-446655440000": { "name": "string" },
+          "abcdef0123456789": 1,
+          "9081726354": true,
+          "id": "keep-the-word",
+          "billingCycleStart": 1787040553000,
+          "planUsage": { "deadbeefdeadbeefdeadbeef": 2 }
+        }
+        """
+        let summary = try XCTUnwrap(UsageLoadDiagnostic.schemaSummary(of: Data(identified.utf8)))
+        XCTAssertFalse(summary.contains("550e8400-e29b-41d4-a716-446655440000"))
+        XCTAssertFalse(summary.contains("abcdef0123456789"))
+        XCTAssertFalse(summary.contains("9081726354"))
+        XCTAssertFalse(summary.contains("deadbeefdeadbeefdeadbeef"))
+        XCTAssertTrue(summary.contains("[id]:"))
+        XCTAssertTrue(summary.contains("id: string"))
+        XCTAssertTrue(summary.contains("billingCycleStart: number"))
+        XCTAssertFalse(summary.contains("keep-the-word"))
+
+        var wide: [String: Any] = [:]
+        for index in 0..<30 {
+            let key = String(format: "field-%02d-%@", index, String(repeating: "x", count: 24))
+            wide[key] = "value"
+        }
+        wide["zzzz-tail-marker"] = 1
+        let wideData = try JSONSerialization.data(withJSONObject: wide)
+        let wideSummary = try XCTUnwrap(UsageLoadDiagnostic.schemaSummary(of: wideData))
+        XCTAssertFalse(wideSummary.contains("zzzz-tail-marker"))
+        XCTAssertLessThanOrEqual(wideSummary.count, 403)
+        XCTAssertTrue(wideSummary.contains("..."))
+    }
+
     func testUsageSectionFallsForwardToWeeklyWhenHeadingIsFar() {
         let gap = String(repeating: "x", count: 600)
         let page = "Usage & Billing\n\(gap)\nWeekly\n12%"
