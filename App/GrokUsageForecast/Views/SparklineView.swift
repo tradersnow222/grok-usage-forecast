@@ -24,17 +24,37 @@ struct SparklineView: View {
     }
 
     private var chartBlock: some View {
-        chart
-            .frame(height: height)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityText)
+        VStack(alignment: .leading, spacing: 4) {
+            chartHeader
+            chart
+                .frame(height: height)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    // User rule: quiet chart header, same caption style as the stat labels. Subtitle never truncates.
+    private var chartHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(PopoverCopy.chartTitle)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .tracking(0.6)
+                .lineLimit(1)
+            Spacer()
+            Text(PopoverCopy.chartSubtitle)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
     }
 
     private var chart: some View {
@@ -141,7 +161,7 @@ struct SparklineView: View {
 
     private var accessibilityText: String {
         let latest = samples[samples.count - 1].percent
-        return "Usage percent this cycle, latest \(caption(latest)) used"
+        return "\(PopoverCopy.chartTitle). \(PopoverCopy.chartSubtitle). Latest \(caption(latest)) used"
     }
 
     private func tooltip(_ sample: SparkSample) -> some View {

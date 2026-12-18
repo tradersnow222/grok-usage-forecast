@@ -78,16 +78,18 @@ struct PaceStatCell: View {
     let detail: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .center, spacing: 3) {
             Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .tracking(0.6)
                 .lineLimit(1)
+                .multilineTextAlignment(.center)
             Text(value)
                 .font(.body.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: true, vertical: false)
             if let detail {
                 Text(detail)
@@ -95,10 +97,11 @@ struct PaceStatCell: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 }
 

@@ -94,9 +94,16 @@ struct ForecastPopoverView: View {
             if let calloutText {
                 PaceCallout(text: calloutText, tint: bandColor)
             }
+            // User rule: center each equal-width column. Hairline matches the chart card stroke.
             HStack(alignment: .top, spacing: 16) {
                 PaceStatCell(title: "BURN PACE", value: burnValue, detail: budgetDetail)
                 PaceStatCell(title: "RESETS", value: resetDayValue, detail: resetDetail)
+            }
+            .overlay {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 1)
+                    .padding(.vertical, 6)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
