@@ -1,10 +1,21 @@
 import Foundation
 
+public enum ForecastConfidence: String, Codable, Equatable, Sendable {
+    case low
+    case medium
+    case high
+}
+
 public struct Forecast: Equatable, Sendable {
     public let usagePercent: Double
+    public let percentLeft: Double
+    public let safeDailyPacePercent: Double
     public let band: PaceBand
     public let basis: VelocityBasis
     public let projectedPercentAtReset: Double
+    public let confidence: ForecastConfidence
+    public let lowerBoundPercent: Double
+    public let upperBoundPercent: Double
     public let runOutAt: Date?
     public let menuLabel: String
     public let compactLabel: String
@@ -14,9 +25,14 @@ public struct Forecast: Equatable, Sendable {
 
     public init(
         usagePercent: Double,
+        percentLeft: Double,
+        safeDailyPacePercent: Double,
         band: PaceBand,
         basis: VelocityBasis,
         projectedPercentAtReset: Double,
+        confidence: ForecastConfidence,
+        lowerBoundPercent: Double,
+        upperBoundPercent: Double,
         runOutAt: Date?,
         menuLabel: String,
         compactLabel: String,
@@ -25,9 +41,14 @@ public struct Forecast: Equatable, Sendable {
         resetCountdownText: String
     ) {
         self.usagePercent = usagePercent
+        self.percentLeft = percentLeft
+        self.safeDailyPacePercent = safeDailyPacePercent
         self.band = band
         self.basis = basis
         self.projectedPercentAtReset = projectedPercentAtReset
+        self.confidence = confidence
+        self.lowerBoundPercent = lowerBoundPercent
+        self.upperBoundPercent = upperBoundPercent
         self.runOutAt = runOutAt
         self.menuLabel = menuLabel
         self.compactLabel = compactLabel

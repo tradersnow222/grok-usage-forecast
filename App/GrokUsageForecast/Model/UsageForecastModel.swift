@@ -19,7 +19,9 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     var preferences: AppPreferences
     var store: SnapshotStore
     var snapshots: [UsageSnapshot] = []
+    var archives: [CycleArchive] = []
     var cycle: CycleWindow?
+    var lastRealCycle: CycleWindow?
     let coordinator: RefreshCoordinator
     private let session: DashboardSession
     private let presenter = SignInPresenter()
@@ -230,8 +232,10 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         coordinator.restoreValidators(eTag: preferences.eTag, lastModified: preferences.lastModified)
         coordinator.startNetworkWatch()
         loadSnapshots()
-        if let start = preferences.cycleStart, let reset = preferences.cycleReset {
-            cycle = CycleWindow(start: start, reset: reset)
+        if let start = preferences.cycleStart, let reset = preferences.cycleReset, reset > start {
+            let window = CycleWindow(start: start, reset: reset)
+            cycle = window
+            lastRealCycle = window
         }
         if isSignedIn {
             recompute(now: Date())
