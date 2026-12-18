@@ -56,6 +56,47 @@ struct QuotaProgressBar: View {
     }
 }
 
+struct WindowPaceCaption: View {
+    let range: String
+    let elapsed: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            caption(range)
+            Spacer(minLength: 8)
+            if let elapsed {
+                caption(elapsed)
+            }
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+struct PaceCallout: View {
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
 struct PopoverSettingsSection: View {
     @ObservedObject var model: UsageForecastModel
 

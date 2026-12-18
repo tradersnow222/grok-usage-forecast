@@ -10,19 +10,20 @@ struct ResetMatch {
 }
 
 enum ResetPhrase {
-    static func date(in text: String, now: Date) -> Date? {
-        match(in: text, now: now)?.reset
+    /// Date-only phrases anchor on `calendar` (the user's local calendar by default), never UTC midnight.
+    static func date(in text: String, now: Date, calendar: Calendar = .current) -> Date? {
+        match(in: text, now: now, calendar: calendar)?.reset
     }
 
-    static func match(in text: String, now: Date) -> ResetMatch? {
-        if let range = weekRange(in: text, now: now) { return range }
+    static func match(in text: String, now: Date, calendar: Calendar = .current) -> ResetMatch? {
+        if let range = weekRange(in: text, now: now, calendar: calendar) { return range }
         if let reset = interval(in: text, now: now) {
             return ResetMatch(start: nil, reset: reset, rank: .weekly)
         }
-        if let reset = monthDay(in: text, now: now) {
+        if let reset = monthDay(in: text, now: now, calendar: calendar) {
             return ResetMatch(start: nil, reset: reset, rank: rank(for: reset, now: now))
         }
-        if let reset = weekday(in: text, now: now) {
+        if let reset = weekday(in: text, now: now, calendar: calendar) {
             return ResetMatch(start: nil, reset: reset, rank: .weekly)
         }
         return nil
@@ -35,7 +36,8 @@ enum ResetPhrase {
     }
 
     /// "Dec 17 - Dec 24", including a hyphen or dash between the days, is a weekly usage window.
-    private static func weekRange(in text: String, now: Date) -> ResetMatch? {
+    /// The days are start-of-day on `calendar`, so Pacific Time keeps Dec 17 rather than shifting to Dec 16.
+    private static func weekRange(in text: String, now: Date, calendar: Calendar) -> ResetMatch? {
         let months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
         let dashes = "-\u{2013}\u{2014}"
         let pattern = "(\(months))\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*[\(dashes)]\\s*(?:(\(months))\\s+)?(\\d{1,2})(?:st|nd|rd|th)?"
@@ -48,7 +50,6 @@ enum ResetPhrase {
         }
         let month2 = groups[2].isEmpty ? month1 : monthIndex(groups[2])
         guard let month2 else { return nil }
-        let calendar = utcCalendar()
         let year = calendar.component(.year, from: now)
         for startYear in [year - 1, year, year + 1] {
             let endYear = month2 < month1 ? startYear + 1 : startYear
@@ -85,7 +86,7 @@ enum ResetPhrase {
         return now.addingTimeInterval(total)
     }
 
-    private static func monthDay(in text: String, now: Date) -> Date? {
+    private static func monthDay(in text: String, now: Date, calendar: Calendar) -> Date? {
         let months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
         let pattern = "resets?\\s+(?:on\\s+)?(\(months))\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?"
         guard let groups = captureGroups(pattern, in: text),
@@ -94,7 +95,6 @@ enum ResetPhrase {
               let day = Int(groups[1]) else {
             return nil
         }
-        let calendar = utcCalendar()
         let year = groups.count > 2 && !groups[2].isEmpty ? Int(groups[2]) : calendar.component(.year, from: now)
         guard let year, let dated = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
             return nil
@@ -103,7 +103,7 @@ enum ResetPhrase {
         return calendar.date(byAdding: .year, value: 1, to: dated)
     }
 
-    private static func weekday(in text: String, now: Date) -> Date? {
+    private static func weekday(in text: String, now: Date, calendar: Calendar) -> Date? {
         let names = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues|tue|wed|thurs|thur|thu|fri|sat|sun"
         let pattern = "resets?\\s+(?:on\\s+)?(\(names))\\b"
         guard let groups = captureGroups(pattern, in: text),
@@ -111,7 +111,6 @@ enum ResetPhrase {
               let weekday = weekdayIndex(token) else {
             return nil
         }
-        let calendar = utcCalendar()
         let today = calendar.startOfDay(for: now)
         for offset in 0...7 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
@@ -167,12 +166,6 @@ enum ResetPhrase {
         case "sat", "saturday": return 7
         default: return nil
         }
-    }
-
-    private static func utcCalendar() -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        return calendar
     }
 
     private static func captureGroups(_ pattern: String, in text: String) -> [String]? {

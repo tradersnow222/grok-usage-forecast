@@ -89,7 +89,7 @@ struct SparklineView: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { value in
+            AxisMarks(values: .stride(by: .day)) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(PopoverCopy.resetDay(date))

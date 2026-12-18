@@ -85,29 +85,28 @@ public enum PopoverCopy {
         return String(format: "%@ %d:%02d %@", weekday, hour12, minute, suffix)
     }
 
-    /// `/day` and run-out: `Burn ~18%/d · Budget 13%/d`.
-    /// `/hr`: `Burn ~0.8%/hr · Budget 0.5%/hr`.
-    /// Budget only, while burn is still warming up.
-    public static func burnBudgetLine(
+    /// `16%/day`, `4.2%/day`, or `0.8%/hr`. One decimal under 10, a whole number at 10 or more.
+    /// Run-out mode keeps the daily rate. The callout already states the run-out time.
+    public static func burnRateValue(
         burnPerDay: Double,
-        budgetPerDay: Double,
         burnReady: Bool,
         mode: BurnRateDisplayMode = .perDay
     ) -> String {
         let hourly = mode == .perHour
-        let unit = hourly ? "/hr" : "/d"
-        let burn = hourly ? burnPerDay / 24 : burnPerDay
-        let budgetValue = hourly ? budgetPerDay / 24 : budgetPerDay
-        let budget = "Budget \(rateText(budgetValue, hourly: hourly))%\(unit)"
-        guard burnReady, burn.isFinite, burn > 0 else { return budget }
-        return "Burn ~\(rateText(burn, hourly: hourly))%\(unit) · \(budget)"
+        guard burnReady, burnPerDay.isFinite, burnPerDay > 0 else { return "Syncing" }
+        return paceRate(hourly ? burnPerDay / 24 : burnPerDay, hourly: hourly)
     }
 
-    private static func rateText(_ value: Double, hourly: Bool) -> String {
-        if hourly {
-            return ForecastDisplay.rateNumber(value)
-        }
-        return String(ForecastDisplay.wholeNumber(value))
+    /// `Budget 14%/day` or `Budget 0.6%/hr`.
+    public static func budgetRateLabel(perDay: Double, mode: BurnRateDisplayMode = .perDay) -> String {
+        let hourly = mode == .perHour
+        let value = perDay.isFinite ? perDay : 0
+        return "Budget \(paceRate(hourly ? value / 24 : value, hourly: hourly))"
+    }
+
+    private static func paceRate(_ value: Double, hourly: Bool) -> String {
+        let unit = hourly ? "/hr" : "/day"
+        return "\(ForecastDisplay.rateNumber(value))%\(unit)"
     }
 
     public static func dailyPaceText(_ pace: Double) -> String {
@@ -127,21 +126,32 @@ public enum PopoverCopy {
         }
     }
 
+    /// Centerpiece callout. The run-out time appears here once.
+    /// `At current pace, runs out Wed Dec 23 at 1:37 AM`
+    /// `On track through Thu Dec 24`
+    /// `Weekly limit reached`
     public static func insightLine(
         runOutAt: Date?,
         band: PaceBand = .onTrack,
-        percentLeft: Double = 100
+        percentLeft: Double = 100,
+        reset: Date? = nil
     ) -> String {
-        if percentLeft <= 0 {
-            return "Usage is at the limit"
+        if percentLeft.isFinite, ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+            return "Weekly limit reached"
         }
         if let runOutAt {
-            return "At current pace, runs out \(exhaustionMoment(runOutAt))"
+            return "At current pace, runs out \(resetWeekday(runOutAt)) at \(clockTime(runOutAt))"
+        }
+        if band == .onTrack, let reset {
+            return "On track through \(resetWeekday(reset))"
         }
         switch band {
         case .onTrack:
             return "On track through reset"
         case .tightPace:
+            if let reset {
+                return "Tight pace through \(resetWeekday(reset))"
+            }
             return "Tight pace through reset"
         case .likelyToRunOut:
             return "At risk at this pace"
@@ -149,12 +159,33 @@ public enum PopoverCopy {
     }
 
     public static func exhaustionMoment(_ date: Date) -> String {
+        "\(resetDay(date)) at \(clockTime(date))"
+    }
+
+    /// `27% of week elapsed`, the caption beside the window dates.
+    public static func weekElapsedCaption(elapsedFraction: Double) -> String {
+        "\(elapsedPercent(elapsedFraction))% of week elapsed"
+    }
+
+    /// `27% of week elapsed vs 29.5% used`. Tooltip for the progress tick.
+    public static func paceComparisonHelp(elapsedFraction: Double, usagePercent: Double) -> String {
+        let used = usagePercent.isFinite ? ForecastDisplay.percentString(usagePercent) : "0"
+        return "\(weekElapsedCaption(elapsedFraction: elapsedFraction)) vs \(used)% used"
+    }
+
+    private static func elapsedPercent(_ fraction: Double) -> Int {
+        guard fraction.isFinite else { return 0 }
+        let clamped = min(1, max(0, fraction))
+        return ForecastDisplay.wholeNumber(clamped * 100)
+    }
+
+    private static func clockTime(_ date: Date) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let hour24 = parts.hour ?? 0
         let minute = parts.minute ?? 0
         let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
         let suffix = hour24 >= 12 ? "PM" : "AM"
-        return String(format: "%@ at %d:%02d %@", resetDay(date), hour12, minute, suffix)
+        return String(format: "%d:%02d %@", hour12, minute, suffix)
     }
 
     /// Remaining quota as a 0...1 fill. Values outside 0...100 clamp.

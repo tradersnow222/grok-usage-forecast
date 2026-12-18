@@ -175,7 +175,7 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertEqual(forecast.compactLabel, "100%")
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: forecast.band, percentLeft: forecast.percentLeft),
-            "Usage is at the limit"
+            "Weekly limit reached"
         )
         XCTAssertFalse(forecast.menuLabel.contains("On track"))
     }

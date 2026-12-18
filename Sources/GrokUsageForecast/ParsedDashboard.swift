@@ -48,7 +48,9 @@ public struct ParsedDashboard: Equatable, Sendable {
         if resetRank > latest.resetRank { return self }
         guard let latestReset = latest.cycleReset else { return self }
         guard let current = cycleReset else { return latest }
+        // A date-only phrase is midnight. An exact API timestamp such as 6:09 AM wins.
         if Self.isDateOnly(current), !Self.isDateOnly(latestReset) { return latest }
+        if Self.isDateOnly(latestReset), !Self.isDateOnly(current) { return self }
         return self
     }
 
@@ -59,10 +61,14 @@ public struct ParsedDashboard: Equatable, Sendable {
         return chosen.cycleStart ?? latest.cycleStart ?? cycleStart
     }
 
-    /// DOM ranges are midnight. A timestamp such as 6:09 AM is the real reset.
+    /// DOM ranges are local or UTC midnight. A timestamp such as 6:09 AM is the real reset.
     private static func isDateOnly(_ date: Date) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return isMidnight(date, calendar: utc) || isMidnight(date, calendar: .current)
+    }
+
+    private static func isMidnight(_ date: Date, calendar: Calendar) -> Bool {
         let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
         return parts.hour == 0 && parts.minute == 0 && parts.second == 0
     }
