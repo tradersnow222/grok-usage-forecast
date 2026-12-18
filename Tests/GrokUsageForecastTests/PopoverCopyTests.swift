@@ -42,7 +42,7 @@ final class PopoverCopyTests: XCTestCase {
         let runOut = localDate(year: 2026, month: 12, day: 28, hour: 16, minute: 0)
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: runOut),
-            "At current pace, runs out Mon Dec 28 at 4:00 PM"
+            "Runs out Mon, Dec 28 at 4:00 PM"
         )
         let morning = localDate(year: 2026, month: 1, day: 2, hour: 0, minute: 5)
         XCTAssertEqual(PopoverCopy.exhaustionMoment(morning), "Jan 2 at 12:05 AM")
@@ -83,13 +83,6 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: 140), 1, accuracy: 0.000_001)
         XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: -4), 0, accuracy: 0.000_001)
         XCTAssertEqual(PopoverCopy.usedFraction(usagePercent: .nan), 0, accuracy: 0.000_001)
-        let cycleStart = start
-        let cycleReset = start.addingTimeInterval(168 * 3_600)
-        XCTAssertEqual(
-            PopoverCopy.cycleElapsedFraction(now: start.addingTimeInterval(30 * 3_600), start: cycleStart, reset: cycleReset),
-            30.0 / 168.0,
-            accuracy: 0.000_001
-        )
     }
 
     func testDailyPaceText() {
@@ -112,7 +105,7 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(PopoverCopy.burnRateValue(burnPerDay: 16, burnReady: true), "16%/day")
         XCTAssertEqual(PopoverCopy.burnRateValue(burnPerDay: 4.2, burnReady: true), "4.2%/day")
-        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 14), "Budget 14%/day")
+        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 14), "14%/day budget")
         XCTAssertEqual(PopoverCopy.burnRateValue(burnPerDay: 18.4, burnReady: true), "18%/day")
         XCTAssertEqual(
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: false),
@@ -126,39 +119,44 @@ final class PopoverCopyTests: XCTestCase {
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true, mode: .perHour),
             "0.8%/hr"
         )
-        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 14, mode: .perHour), "Budget 0.6%/hr")
-        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 12, mode: .perHour), "Budget 0.5%/hr")
+        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 14, mode: .perHour), "0.6%/hr budget")
+        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 12, mode: .perHour), "0.5%/hr budget")
         let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
         XCTAssertEqual(PopoverCopy.resetWeekday(reset), "Thu Dec 24")
+        XCTAssertEqual(PopoverCopy.weekdayComma(reset), "Thu, Dec 24")
         let line = PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true)
         XCTAssertFalse(line.contains("—"))
         XCTAssertFalse(line.contains("–"))
     }
 
-    func testCenterpieceCalloutAndPaceHelp() {
+    func testCenterpieceCallout() {
         let runOut = localDate(year: 2026, month: 12, day: 23, hour: 1, minute: 37)
-        XCTAssertEqual(
-            PopoverCopy.insightLine(runOutAt: runOut, band: .likelyToRunOut, percentLeft: 70.5),
-            "At current pace, runs out Wed Dec 23 at 1:37 AM"
-        )
+        let line = PopoverCopy.insightLine(runOutAt: runOut, band: .likelyToRunOut, percentLeft: 70.5)
+        XCTAssertEqual(line, "Runs out Wed, Dec 23 at 1:37 AM")
         let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: .onTrack, percentLeft: 70, reset: reset),
-            "On track through Thu Dec 24"
+            "On track through Thu, Dec 24"
         )
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0, reset: reset),
             "Weekly limit reached"
         )
-        XCTAssertEqual(PopoverCopy.weekElapsedCaption(elapsedFraction: 0.27), "27% of week elapsed")
-        XCTAssertEqual(
-            PopoverCopy.paceComparisonHelp(elapsedFraction: 0.27, usagePercent: 29.5),
-            "27% of week elapsed vs 29.5% used"
-        )
-        let help = PopoverCopy.paceComparisonHelp(elapsedFraction: 0.274, usagePercent: 30)
-        XCTAssertEqual(help, "27% of week elapsed vs 30% used")
-        XCTAssertFalse(help.contains("—"))
-        XCTAssertFalse(help.contains("–"))
+        XCTAssertFalse(line.contains("—"))
+        XCTAssertFalse(line.contains("–"))
+    }
+
+    func testChartDayTicksNeverRepeatADay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let early = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 1))!
+        let late = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 22))!
+        let next = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 9))!
+        let ticks = PopoverCopy.chartDayTicks([next, late, early], calendar: calendar)
+        XCTAssertEqual(ticks, [calendar.startOfDay(for: early), calendar.startOfDay(for: next)])
+        let labels = ticks.map { calendar.component(.day, from: $0) }
+        XCTAssertEqual(labels, [17, 18])
+        XCTAssertEqual(Set(labels).count, ticks.count)
     }
 
     func testDashboardWindowCopy() {
@@ -180,7 +178,7 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             PopoverCopy.insightLine(runOutAt: nil, band: .tightPace, percentLeft: 40),
-            "Tight pace through reset"
+            "On track through reset"
         )
         let line = PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0)
         XCTAssertFalse(line.contains("On track"))

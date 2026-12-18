@@ -24,18 +24,17 @@ struct SparklineView: View {
     }
 
     private var chartBlock: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Usage %")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            chart
-                .frame(height: height)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        chart
+            .frame(height: height)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText)
     }
 
     private var chart: some View {
@@ -52,7 +51,7 @@ struct SparklineView: View {
                         endPoint: .bottom
                     )
                 )
-                .interpolationMethod(.linear)
+                .interpolationMethod(.monotone)
 
                 LineMark(
                     x: .value("When", sample.recordedAt),
@@ -60,7 +59,7 @@ struct SparklineView: View {
                 )
                 .foregroundStyle(bandColor)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .interpolationMethod(.linear)
+                .interpolationMethod(.monotone)
             }
             if let selected {
                 RuleMark(x: .value("When", selected.recordedAt))
@@ -84,16 +83,18 @@ struct SparklineView: View {
                     if let number = value.as(Double.self) {
                         Text("\(Int(number))%")
                             .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day)) { value in
+            AxisMarks(values: dayTicks) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(PopoverCopy.resetDay(date))
                             .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -120,6 +121,11 @@ struct SparklineView: View {
                 }
             }
         }
+    }
+
+    /// One label per local calendar day, so Dec 18 cannot appear twice.
+    private var dayTicks: [Date] {
+        PopoverCopy.chartDayTicks(samples.map(\.recordedAt))
     }
 
     private var selected: SparkSample? {

@@ -59,7 +59,7 @@ final class MenuBarCopyTests: XCTestCase {
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true, mode: .perDay),
             "18%/day"
         )
-        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 13, mode: .perDay), "Budget 13%/day")
+        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 13, mode: .perDay), "13%/day budget")
         XCTAssertEqual(
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true, mode: .runOut),
             "18%/day"
@@ -68,7 +68,7 @@ final class MenuBarCopyTests: XCTestCase {
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true, mode: .perHour),
             "0.8%/hr"
         )
-        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 12, mode: .perHour), "Budget 0.5%/hr")
+        XCTAssertEqual(PopoverCopy.budgetRateLabel(perDay: 12, mode: .perHour), "0.5%/hr budget")
         XCTAssertEqual(ForecastDisplay.paceBandTitle("safe"), "On Track")
         XCTAssertEqual(ForecastDisplay.paceBandTitle("watch"), "Watch")
         XCTAssertEqual(ForecastDisplay.paceBandTitle("hot"), "At Risk")

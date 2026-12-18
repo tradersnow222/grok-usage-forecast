@@ -22,7 +22,6 @@ enum PaceTint {
 
 struct QuotaProgressBar: View {
     let used: Double
-    let cycleElapsed: Double?
     let color: Color
 
     var body: some View {
@@ -31,52 +30,16 @@ struct QuotaProgressBar: View {
             let fillWidth = width * CGFloat(min(max(used, 0), 1))
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.primary.opacity(0.10))
-                    .frame(width: width, height: 6)
+                    .fill(Color.primary.opacity(0.12))
                 if fillWidth > 0 {
                     Capsule()
                         .fill(color)
-                        .frame(width: fillWidth, height: 6)
-                }
-                if let cycleElapsed {
-                    tick(at: width * CGFloat(cycleElapsed), width: width)
+                        .frame(width: fillWidth)
                 }
             }
-            .frame(width: width, height: geometry.size.height, alignment: .center)
         }
-        .frame(height: 12)
+        .frame(height: 8)
         .accessibilityLabel("Percent used")
-    }
-
-    private func tick(at x: CGFloat, width: CGFloat) -> some View {
-        Rectangle()
-            .fill(Color.primary.opacity(0.55))
-            .frame(width: 1.5, height: 12)
-            .offset(x: min(max(x - 0.75, 0), max(width - 1.5, 0)))
-    }
-}
-
-struct WindowPaceCaption: View {
-    let range: String
-    let elapsed: String?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            caption(range)
-            Spacer(minLength: 8)
-            if let elapsed {
-                caption(elapsed)
-            }
-        }
-    }
-
-    private func caption(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -85,15 +48,57 @@ struct PaceCallout: View {
     let tint: Color
 
     var body: some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.primary)
-            .monospacedDigit()
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        HStack(spacing: 8) {
+            Circle()
+                .fill(tint)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(tint.opacity(0.28), lineWidth: 0.5)
+        )
+    }
+}
+
+struct PaceStatCell: View {
+    let title: String
+    let value: String
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .tracking(0.6)
+                .lineLimit(1)
+            Text(value)
+                .font(.body.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            if let detail {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

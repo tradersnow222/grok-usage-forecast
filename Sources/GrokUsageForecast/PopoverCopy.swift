@@ -47,6 +47,11 @@ public enum PopoverCopy {
         "\(weekdayName(date)) \(resetDay(date))"
     }
 
+    /// `Thu, Dec 24`.
+    public static func weekdayComma(_ date: Date) -> String {
+        "\(weekdayName(date)), \(resetDay(date))"
+    }
+
     /// Dashboard card title. `Weekly` only when the parsed window is a weekly usage cycle.
     public static func usageHeading(isWeekly: Bool) -> String {
         isWeekly ? "Weekly" : "Usage"
@@ -97,11 +102,11 @@ public enum PopoverCopy {
         return paceRate(hourly ? burnPerDay / 24 : burnPerDay, hourly: hourly)
     }
 
-    /// `Budget 14%/day` or `Budget 0.6%/hr`.
+    /// `14%/day budget` or `0.6%/hr budget`.
     public static func budgetRateLabel(perDay: Double, mode: BurnRateDisplayMode = .perDay) -> String {
         let hourly = mode == .perHour
         let value = perDay.isFinite ? perDay : 0
-        return "Budget \(paceRate(hourly ? value / 24 : value, hourly: hourly))"
+        return "\(paceRate(hourly ? value / 24 : value, hourly: hourly)) budget"
     }
 
     private static func paceRate(_ value: Double, hourly: Bool) -> String {
@@ -126,10 +131,8 @@ public enum PopoverCopy {
         }
     }
 
-    /// Centerpiece callout. The run-out time appears here once.
-    /// `At current pace, runs out Wed Dec 23 at 1:37 AM`
-    /// `On track through Thu Dec 24`
-    /// `Weekly limit reached`
+    /// One forecast line. `Runs out Wed, Dec 23 at 1:37 AM`, `On track through Thu, Dec 24`,
+    /// or `Weekly limit reached`.
     public static func insightLine(
         runOutAt: Date?,
         band: PaceBand = .onTrack,
@@ -140,19 +143,14 @@ public enum PopoverCopy {
             return "Weekly limit reached"
         }
         if let runOutAt {
-            return "At current pace, runs out \(resetWeekday(runOutAt)) at \(clockTime(runOutAt))"
+            return "Runs out \(weekdayComma(runOutAt)) at \(clockTime(runOutAt))"
         }
-        if band == .onTrack, let reset {
-            return "On track through \(resetWeekday(reset))"
+        if let reset {
+            return "On track through \(weekdayComma(reset))"
         }
         switch band {
-        case .onTrack:
+        case .onTrack, .tightPace:
             return "On track through reset"
-        case .tightPace:
-            if let reset {
-                return "Tight pace through \(resetWeekday(reset))"
-            }
-            return "Tight pace through reset"
         case .likelyToRunOut:
             return "At risk at this pace"
         }
@@ -162,21 +160,16 @@ public enum PopoverCopy {
         "\(resetDay(date)) at \(clockTime(date))"
     }
 
-    /// `27% of week elapsed`, the caption beside the window dates.
-    public static func weekElapsedCaption(elapsedFraction: Double) -> String {
-        "\(elapsedPercent(elapsedFraction))% of week elapsed"
-    }
-
-    /// `27% of week elapsed vs 29.5% used`. Tooltip for the progress tick.
-    public static func paceComparisonHelp(elapsedFraction: Double, usagePercent: Double) -> String {
-        let used = usagePercent.isFinite ? ForecastDisplay.percentString(usagePercent) : "0"
-        return "\(weekElapsedCaption(elapsedFraction: elapsedFraction)) vs \(used)% used"
-    }
-
-    private static func elapsedPercent(_ fraction: Double) -> Int {
-        guard fraction.isFinite else { return 0 }
-        let clamped = min(1, max(0, fraction))
-        return ForecastDisplay.wholeNumber(clamped * 100)
+    /// One start-of-day tick per local calendar day, oldest first.
+    public static func chartDayTicks(_ dates: [Date], calendar: Calendar = .current) -> [Date] {
+        var ticks: [Date] = []
+        for date in dates.sorted() {
+            let day = calendar.startOfDay(for: date)
+            if ticks.last != day {
+                ticks.append(day)
+            }
+        }
+        return ticks
     }
 
     private static func clockTime(_ date: Date) -> String {
@@ -206,15 +199,6 @@ public enum PopoverCopy {
         guard total > 0 else { return 0 }
         let remaining = reset.timeIntervalSince(now)
         return min(1, max(0, remaining / total))
-    }
-
-    /// Elapsed share of the billing cycle, clamped to 0...1.
-    /// The progress tick sits at this fraction so cycle time also moves left to right.
-    public static func cycleElapsedFraction(now: Date, start: Date, reset: Date) -> Double {
-        let total = reset.timeIntervalSince(start)
-        guard total > 0 else { return 0 }
-        let elapsed = now.timeIntervalSince(start)
-        return min(1, max(0, elapsed / total))
     }
 
     /// Main-view warning only when the user would otherwise be stuck.
