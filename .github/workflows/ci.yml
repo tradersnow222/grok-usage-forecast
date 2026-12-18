@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+      - v1.1.0
+      - "v1.1.0-*"
 
 jobs:
   test-and-build:
@@ -30,6 +32,11 @@ jobs:
           APP="$(find "${DERIVED}/Build/Products/Release" -maxdepth 2 -type d -name '*.app' -print -quit)"
           if [[ -z "${APP}" || ! -d "${APP}" ]]; then
             echo "error: unsigned build did not produce a .app" >&2
+            exit 1
+          fi
+          PLUGIN="${APP}/Contents/PlugIns/GrokUsageForecastWidget.appex"
+          if [[ ! -d "${PLUGIN}" ]]; then
+            echo "error: unsigned build is missing Contents/PlugIns/GrokUsageForecastWidget.appex" >&2
             exit 1
           fi
           mkdir -p dist

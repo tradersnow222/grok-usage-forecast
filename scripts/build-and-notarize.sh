@@ -68,9 +68,73 @@ mkdir -p "${STAGE}"
 cp -R "${APP}" "${STAGE}/"
 APP_COPY="${STAGE}/$(basename "${APP}")"
 
+# The unsigned build does not embed entitlements, so signing must pass them explicitly.
+# Entitlements files use Xcode build variables such as $(APP_GROUP_ID). codesign does not
+# expand those, so resolve them into temp plists inside WORK (removed by the EXIT trap).
+XCCONFIG="${ROOT}/App/Config/Bundle.xcconfig"
+
+xcconfig_value() {
+  sed -nE "s|^[[:space:]]*$1[[:space:]]*=[[:space:]]*(.*[^[:space:]])[[:space:]]*$|\1|p" "${XCCONFIG}" | tail -n 1
+}
+
+EFFECTIVE_BUNDLE_ID_PREFIX="${BUNDLE_ID_PREFIX:-$(xcconfig_value BUNDLE_ID_PREFIX)}"
+EFFECTIVE_APP_GROUP_ID="${APP_GROUP_ID:-$(xcconfig_value APP_GROUP_ID)}"
+EFFECTIVE_APP_GROUP_ID="${EFFECTIVE_APP_GROUP_ID//\$(BUNDLE_ID_PREFIX)/${EFFECTIVE_BUNDLE_ID_PREFIX}}"
+EFFECTIVE_TEAM="${DEVELOPMENT_TEAM:-$(xcconfig_value DEVELOPMENT_TEAM)}"
+
+if [[ -z "${EFFECTIVE_APP_GROUP_ID}" || "${EFFECTIVE_APP_GROUP_ID}" == *'$('* ]]; then
+  echo "error: could not resolve APP_GROUP_ID (got '${EFFECTIVE_APP_GROUP_ID}')" >&2
+  exit 1
+fi
+
+resolve_entitlements() {
+  local source="$1"
+  local output="$2"
+  if [[ ! -f "${source}" ]]; then
+    echo "error: entitlements file not found: ${source}" >&2
+    exit 1
+  fi
+  sed \
+    -e "s|\$(APP_GROUP_ID)|${EFFECTIVE_APP_GROUP_ID}|g" \
+    -e "s|\$(BUNDLE_ID_PREFIX)|${EFFECTIVE_BUNDLE_ID_PREFIX}|g" \
+    -e "s|\$(DEVELOPMENT_TEAM)|${EFFECTIVE_TEAM}|g" \
+    -e "s|\$(TeamIdentifierPrefix)|${EFFECTIVE_TEAM:+${EFFECTIVE_TEAM}.}|g" \
+    "${source}" > "${output}"
+  if grep -q '\$(' "${output}"; then
+    echo "error: unresolved build variable in ${source}" >&2
+    exit 1
+  fi
+  if command -v plutil >/dev/null 2>&1; then
+    plutil -lint "${output}" >/dev/null
+  fi
+  if ! grep -q "<string>${EFFECTIVE_APP_GROUP_ID}</string>" "${output}"; then
+    echo "error: ${source} does not grant ${EFFECTIVE_APP_GROUP_ID}" >&2
+    exit 1
+  fi
+}
+
+APP_ENTITLEMENTS="${WORK}/app.entitlements"
+WIDGET_ENTITLEMENTS="${WORK}/widget.entitlements"
+resolve_entitlements "${ROOT}/App/GrokUsageForecast/GrokUsageForecast.entitlements" "${APP_ENTITLEMENTS}"
+resolve_entitlements "${ROOT}/App/GrokUsageForecastWidget/GrokUsageForecastWidget.entitlements" "${WIDGET_ENTITLEMENTS}"
+
+# Sign nested app extensions before the host bundle.
+shopt -s nullglob
+for plugin in "${APP_COPY}/Contents/PlugIns/"*.appex; do
+  codesign \
+    --force \
+    --sign "${CODESIGN_IDENTITY}" \
+    --entitlements "${WIDGET_ENTITLEMENTS}" \
+    --options runtime \
+    --timestamp \
+    "${plugin}"
+done
+shopt -u nullglob
+
 codesign \
   --force \
   --sign "${CODESIGN_IDENTITY}" \
+  --entitlements "${APP_ENTITLEMENTS}" \
   --options runtime \
   --timestamp \
   "${APP_COPY}"

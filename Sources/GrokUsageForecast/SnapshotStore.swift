@@ -33,6 +33,15 @@ public struct SnapshotStore: Sendable {
         }
     }
 
+    public func loadCycleArchives() throws -> [CycleArchive] {
+        guard let data = try read(file: "cycle-archives.json") else { return [] }
+        return try Self.decoder().decode([CycleArchive].self, from: data)
+    }
+
+    public func saveCycleArchives(_ archives: [CycleArchive]) throws {
+        try write(try Self.encoder().encode(archives), file: "cycle-archives.json")
+    }
+
     public func loadRefreshInterval() throws -> RefreshInterval {
         let state = try loadState()
         return RefreshInterval(rawValue: state.refreshInterval) ?? .default
@@ -68,6 +77,7 @@ public struct SnapshotStore: Sendable {
         let payload = ExportPayload(
             snapshots: try loadSnapshots(),
             cycle: try loadCycleWindow(),
+            archives: try loadCycleArchives(),
             refreshInterval: try loadRefreshInterval().rawValue,
             lastETag: try loadLastETag(),
             lastSuccess: try loadLastSuccessDate()
@@ -84,6 +94,7 @@ public struct SnapshotStore: Sendable {
     private struct ExportPayload: Codable {
         var snapshots: [UsageSnapshot]
         var cycle: CycleWindow?
+        var archives: [CycleArchive]
         var refreshInterval: Int
         var lastETag: String?
         var lastSuccess: Date?

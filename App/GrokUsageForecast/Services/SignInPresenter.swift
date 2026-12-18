@@ -1,4 +1,5 @@
 import AppKit
+import GrokUsageForecast
 import WebKit
 
 // KISS: a normal foreground window while signing in, then back to a menu bar app.
@@ -58,7 +59,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "Grok Usage Forecast"
+        window.title = AppBranding.displayName
         window.isReleasedWhenClosed = false
         window.delegate = self
         return window

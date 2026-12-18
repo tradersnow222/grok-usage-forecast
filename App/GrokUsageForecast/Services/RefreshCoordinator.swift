@@ -5,8 +5,7 @@ import Network
 
 final class RefreshCoordinator: NSObject {
     private(set) var machine: RefreshMachine
-    // RefreshMachine only writes these inside recordSuccess. Keep copies so a
-    // restored validator is sent on the next request.
+    // Stored after a 200. The SPA HTML shell does not send these on the next load.
     private(set) var eTag: String?
     private(set) var lastModified: String?
     var onFire: (() -> Void)?

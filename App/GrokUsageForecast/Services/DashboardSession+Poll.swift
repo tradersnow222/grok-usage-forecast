@@ -109,12 +109,6 @@ extension DashboardSession {
         delegate?.dashboardSessionDidParse(dashboard, at: Date())
     }
 
-    func settleUnchanged() {
-        guard !settled else { return }
-        settled = true
-        delegate?.dashboardSessionDidConfirmUnchanged()
-    }
-
     func settle(_ failure: DashboardLoadFailure) {
         guard !settled else { return }
         settled = true

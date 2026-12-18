@@ -1,4 +1,5 @@
 import Foundation
+import GrokUsageForecast
 
 // User rule: UserDefaults for lightweight settings. Snapshots stay in SnapshotStore.
 struct AppPreferences {
@@ -10,12 +11,10 @@ struct AppPreferences {
         static let signedIn = "grok-usage-forecast.signed-in"
         static let cycleStart = "grok-usage-forecast.cycle-start"
         static let cycleReset = "grok-usage-forecast.cycle-reset"
+        static let cycleVerified = "grok-usage-forecast.cycle-verified"
         static let lastBand = "grok-usage-forecast.last-band"
         static let eTag = "grok-usage-forecast.etag"
         static let lastModified = "grok-usage-forecast.last-modified"
-        static let widget = "grok-usage-forecast.desktop-widget"
-        static let widgetX = "grok-usage-forecast.widget-x"
-        static let widgetY = "grok-usage-forecast.widget-y"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -50,6 +49,13 @@ struct AppPreferences {
         set { set(newValue, forKey: Key.cycleReset) }
     }
 
+    /// True only after this version saved a cycle resolved from live billing dates.
+    /// Missing on upgraded v1.0.0 installs, so it reads false and the saved cycle is dropped.
+    var cycleVerified: Bool {
+        get { defaults.bool(forKey: Key.cycleVerified) }
+        set { defaults.set(newValue, forKey: Key.cycleVerified) }
+    }
+
     var lastBand: String? {
         get {
             let value = defaults.string(forKey: Key.lastBand)
@@ -68,24 +74,6 @@ struct AppPreferences {
         set { store(newValue, forKey: Key.lastModified) }
     }
 
-    var showsDesktopWidget: Bool {
-        get {
-            guard defaults.object(forKey: Key.widget) != nil else { return true }
-            return defaults.bool(forKey: Key.widget)
-        }
-        set { defaults.set(newValue, forKey: Key.widget) }
-    }
-
-    var widgetOriginX: Double? {
-        get { optionalDouble(forKey: Key.widgetX) }
-        set { setOptional(newValue, forKey: Key.widgetX) }
-    }
-
-    var widgetOriginY: Double? {
-        get { optionalDouble(forKey: Key.widgetY) }
-        set { setOptional(newValue, forKey: Key.widgetY) }
-    }
-
     private func date(forKey key: String) -> Date? {
         let stored = defaults.double(forKey: key)
         guard stored > 0 else { return nil }
@@ -93,19 +81,6 @@ struct AppPreferences {
     }
 
     private func store(_ value: String?, forKey key: String) {
-        if let value {
-            defaults.set(value, forKey: key)
-        } else {
-            defaults.removeObject(forKey: key)
-        }
-    }
-
-    private func optionalDouble(forKey key: String) -> Double? {
-        guard defaults.object(forKey: key) != nil else { return nil }
-        return defaults.double(forKey: key)
-    }
-
-    private func setOptional(_ value: Double?, forKey key: String) {
         if let value {
             defaults.set(value, forKey: key)
         } else {
@@ -124,9 +99,6 @@ struct AppPreferences {
 
 enum SupportDirectory {
     static var url: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Application Support", isDirectory: true)
-            .appendingPathComponent("grok-usage-forecast", isDirectory: true)
+        WidgetSnapshotStore.applicationSupportDirectory()
     }
 }

@@ -1,6 +1,12 @@
 // Placeholder prefix for unsigned local builds. Not a team or company id.
 BUNDLE_ID_PREFIX = local
 
+// User-facing name. Must match AppBranding.displayName.
+CFBUNDLE_DISPLAY_NAME = Grok Usage Forecast
+PRODUCT_NAME = $(CFBUNDLE_DISPLAY_NAME)
+
+APP_GROUP_ID = group.$(BUNDLE_ID_PREFIX).grok-usage-forecast
+
 CODE_SIGN_IDENTITY =
 DEVELOPMENT_TEAM =
 CODE_SIGNING_REQUIRED = NO

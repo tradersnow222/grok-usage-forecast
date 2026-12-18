@@ -3,6 +3,7 @@ import OSLog
 import SwiftUI
 import UniformTypeIdentifiers
 
+// User rule: SwiftUI-first menu bar popover. SF Rounded, tabular numerals, system materials.
 struct ForecastPopoverView: View {
     @ObservedObject var model: UsageForecastModel
 
@@ -16,6 +17,7 @@ struct ForecastPopoverView: View {
         }
         .padding(16)
         .frame(width: 320, alignment: .leading)
+        .background(.regularMaterial)
     }
 
     @ViewBuilder
@@ -28,47 +30,63 @@ struct ForecastPopoverView: View {
         } label: {
             Label("Sign In", systemImage: "person.crop.circle")
         }
-        Toggle("Desktop Widget", isOn: widgetBinding)
         exportButton
     }
 
     @ViewBuilder
     private var signedInContent: some View {
-        if let forecast = model.forecast, let percent = model.heroPercentText {
-            VStack(alignment: .leading, spacing: 4) {
+        hero
+        if !model.sparkSamples.isEmpty {
+            SparklineView(samples: model.sparkSamples)
+        }
+        if model.showsDiagnostic {
+            diagnostics
+        }
+        Divider()
+        controls
+    }
+
+    @ViewBuilder
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let percent = model.percentLeftText {
                 Text(percent)
-                    .font(.largeTitle)
+                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                     .monospacedDigit()
-                Text(forecast.heroTitle)
-                    .font(.title3)
-                Text(forecast.projectedFinishText)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(forecast.resetCountdownText)
+                    .accessibilityAddTraits(.isHeader)
+                if let pace = model.safePaceText {
+                    Text(pace)
+                        .font(.title3)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Text(model.resetLine)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-            }
-            if !model.sparkSamples.isEmpty {
-                SparklineView(samples: model.sparkSamples)
-            }
-        } else {
-            Text(model.widgetStatusLine)
-                .font(.body)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if model.showsDiagnostic, model.forecast != nil {
-            Text(model.diagnostic.statusLine)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if model.forecast == nil || model.showsDiagnostic {
-            Button("Copy Debug Info") {
-                copyDebug()
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Syncing reset window...")
+                    .font(.title3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        controls
+    }
+
+    private var diagnostics: some View {
+        DisclosureGroup("Diagnostics") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(model.diagnostic.statusLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Copy Debug Info") {
+                    copyDebug()
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(.caption)
     }
 
     @ViewBuilder
@@ -88,20 +106,20 @@ struct ForecastPopoverView: View {
         .pickerStyle(.segmented)
         .accessibilityLabel("Refresh interval")
 
+        Toggle("Compact", isOn: compactBinding)
+            .font(.body)
+
         if let lastUpdated = model.lastUpdated {
             Text("Updated \(lastUpdated.formatted(date: .abbreviated, time: .shortened))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .monospacedDigit()
         }
         if model.isBackingOff {
             Text("Waiting to retry")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        Toggle("Compact", isOn: compactBinding)
-            .font(.body)
-        Toggle("Desktop Widget", isOn: widgetBinding)
-            .font(.body)
         HStack {
             exportButton
             Button {
@@ -131,13 +149,6 @@ struct ForecastPopoverView: View {
         Binding(
             get: { model.prefersCompact },
             set: { model.setPrefersCompact($0) }
-        )
-    }
-
-    private var widgetBinding: Binding<Bool> {
-        Binding(
-            get: { model.showsDesktopWidget },
-            set: { model.setShowsDesktopWidget($0) }
         )
     }
 

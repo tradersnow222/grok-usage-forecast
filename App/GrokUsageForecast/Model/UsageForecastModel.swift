@@ -13,28 +13,26 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     @Published internal(set) var sparkSamples: [SparkSample] = []
     @Published private(set) var intervalRaw: Int
     @Published private(set) var prefersCompact: Bool
-    @Published private(set) var showsDesktopWidget: Bool
     @Published private(set) var diagnostic = UsageLoadDiagnostic()
 
     var preferences: AppPreferences
     var store: SnapshotStore
     var snapshots: [UsageSnapshot] = []
+    var archives: [CycleArchive] = []
     var cycle: CycleWindow?
+    var lastRealCycle: CycleWindow?
     let coordinator: RefreshCoordinator
     private let session: DashboardSession
     private let presenter = SignInPresenter()
-    private let widget = DesktopWidgetController()
     let notifier = RunOutNotifier()
     let logger = Logger(subsystem: "grok-usage-forecast", category: "forecast")
     private var acceptsDashboard = true
-    private var ignoredNotModified = false
 
     init() {
         let preferences = AppPreferences()
         self.preferences = preferences
         intervalRaw = preferences.intervalRaw
         prefersCompact = preferences.prefersCompact
-        showsDesktopWidget = preferences.showsDesktopWidget
         isSignedIn = preferences.isSignedIn
         try? FileManager.default.createDirectory(
             at: SupportDirectory.url,
@@ -49,14 +47,25 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     }
 
     var menuText: String {
-        guard isSignedIn, let forecast else { return "Usage" }
-        return prefersCompact ? forecast.compactLabel : forecast.menuLabel
+        guard isSignedIn, let percentLeftValue else { return "Usage" }
+        if prefersCompact {
+            return "\(ForecastDisplay.percentString(percentLeftValue))%"
+        }
+        let left = ForecastDisplay.percentLeftText(percentLeftValue)
+        guard let safePaceText else { return left }
+        return "\(left) · \(safePaceText)"
     }
 
     var tooltip: String {
-        guard isSignedIn, let forecast else { return "Grok Usage Forecast" }
-        let text = prefersCompact ? forecast.compactLabel : forecast.menuLabel
-        return "Grok Usage Forecast. \(text)"
+        guard isSignedIn else { return AppBranding.displayName }
+        var parts = [AppBranding.displayName]
+        if let percentLeftText {
+            parts.append(percentLeftText)
+        }
+        if let safePaceText {
+            parts.append(safePaceText)
+        }
+        return parts.joined(separator: ". ")
     }
 
     var paceBand: PaceBand? {
@@ -107,6 +116,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         forecast = nil
         sparkSamples = []
         diagnostic = UsageLoadDiagnostic()
+        publishWidgetSnapshot(now: Date())
     }
 
     func refresh() {
@@ -134,12 +144,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         preferences.prefersCompact = value
     }
 
-    func setShowsDesktopWidget(_ value: Bool) {
-        showsDesktopWidget = value
-        preferences.showsDesktopWidget = value
-        widget.sync(visible: value, model: self)
-    }
-
     func exportPayload() -> Data? {
         do {
             return try store.exportJSON()
@@ -160,20 +164,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         guard acceptsDashboard else { return }
         applyParsed(dashboard, at: date)
         presenter.close()
-    }
-
-    func dashboardSessionDidConfirmUnchanged() {
-        guard acceptsDashboard else { return }
-        if !RefreshPolicy.acceptsNotModified(forecastLoaded: forecast != nil), !ignoredNotModified {
-            ignoredNotModified = true
-            diagnostic = diagnostic.withOutcome("HTTP 304 with no forecast. Reloading.")
-            logDiagnostic()
-            session.load(eTag: nil, lastModified: nil)
-            return
-        }
-        isRefreshing = false
-        coordinator.recordSuccess()
-        recompute(now: Date())
     }
 
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure) {
@@ -230,14 +220,26 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         coordinator.restoreValidators(eTag: preferences.eTag, lastModified: preferences.lastModified)
         coordinator.startNetworkWatch()
         loadSnapshots()
-        if let start = preferences.cycleStart, let reset = preferences.cycleReset {
-            cycle = CycleWindow(start: start, reset: reset)
+        // v1.0.0 saved a fabricated UTC month-end cycle. Only restore a cycle this version verified.
+        if let window = SavedCycleRestore.restored(
+            verified: preferences.cycleVerified,
+            start: preferences.cycleStart,
+            reset: preferences.cycleReset,
+            now: Date()
+        ) {
+            cycle = window
+            lastRealCycle = window
+        } else {
+            preferences.cycleStart = nil
+            preferences.cycleReset = nil
+            preferences.cycleVerified = false
         }
         if isSignedIn {
             recompute(now: Date())
             refresh()
+        } else {
+            publishWidgetSnapshot(now: Date())
         }
-        widget.sync(visible: showsDesktopWidget, model: self)
     }
 
     private func beginLoad(manual: Bool) {
@@ -247,7 +249,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             eTag: coordinator.eTag,
             lastModified: coordinator.lastModified
         )
-        ignoredNotModified = false
         isRefreshing = true
         session.load(eTag: validators.eTag, lastModified: validators.lastModified)
     }

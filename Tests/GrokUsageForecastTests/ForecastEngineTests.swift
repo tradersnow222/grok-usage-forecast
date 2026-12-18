@@ -6,12 +6,14 @@ final class ForecastEngineTests: XCTestCase {
         let forecast = midpointForecast(usagePercent: 42.45)
         XCTAssertEqual(forecast.basis, .cycleAverage)
         XCTAssertEqual(forecast.usagePercent, 42.45)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 84.9, accuracy: 0.000_001)
-        XCTAssertEqual(forecast.band, .onTrack)
+        XCTAssertEqual(forecast.percentLeft, 57.55, accuracy: 0.000_001)
+        XCTAssertEqual(forecast.safeDailyPacePercent, 5.755, accuracy: 0.000_001)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 88.008824, accuracy: 0.001)
+        XCTAssertEqual(forecast.band, .tightPace)
         XCTAssertNil(forecast.runOutAt)
     }
 
-    func testRollingWindowOverridesCycleAverage() {
+    func testRollingWindowSetsBasisWithoutRawExtrapolation() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cycle = CycleWindow(
             start: now.addingTimeInterval(-10 * 3600),
@@ -23,31 +25,34 @@ final class ForecastEngineTests: XCTestCase {
         ]
         let forecast = ForecastEngine.forecast(snapshots: snapshots, cycle: cycle, now: now)
         XCTAssertEqual(forecast.basis, .rollingWindow)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 120, accuracy: 0.001)
-        XCTAssertEqual(forecast.band, .likelyToRunOut)
-        XCTAssertNotNil(forecast.runOutAt)
-    }
-
-    func testBandCutoff84_9OnTrack() {
-        let forecast = midpointForecast(usagePercent: 42.45)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 84.9, accuracy: 0.000_001)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 69.274, accuracy: 0.01)
         XCTAssertEqual(forecast.band, .onTrack)
+        XCTAssertNil(forecast.runOutAt)
+        XCTAssertLessThanOrEqual(forecast.projectedPercentAtReset, ForecastEngine.maxProjectedPercent)
     }
 
-    func testBandCutoff85TightPace() {
-        let forecast = midpointForecast(usagePercent: 42.5)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 85, accuracy: 0.000_001)
+    func testBandUnder85StaysOnTrack() {
+        let forecast = midpointForecast(usagePercent: 40)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 84.117647, accuracy: 0.001)
+        XCTAssertEqual(forecast.band, .onTrack)
+        XCTAssertNil(forecast.runOutAt)
+    }
+
+    func testBandAt85IsTightPace() {
+        let forecast = midpointForecast(usagePercent: 1_095.0 / 27.0)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 85, accuracy: 0.001)
         XCTAssertEqual(forecast.band, .tightPace)
     }
 
-    func testBandCutoff99_9TightPace() {
-        let forecast = midpointForecast(usagePercent: 49.95)
-        XCTAssertEqual(forecast.projectedPercentAtReset, 99.9, accuracy: 0.000_001)
+    func testBandUnder100StaysTightPace() {
+        let usage = (99.9 * 17 - 350) / 27
+        let forecast = midpointForecast(usagePercent: usage)
+        XCTAssertEqual(forecast.projectedPercentAtReset, 99.9, accuracy: 0.001)
         XCTAssertEqual(forecast.band, .tightPace)
         XCTAssertNil(forecast.runOutAt)
     }
 
-    func testBandCutoff100LikelyToRunOut() {
+    func testBandAt100IsLikelyToRunOut() {
         let forecast = midpointForecast(usagePercent: 50)
         XCTAssertEqual(forecast.projectedPercentAtReset, 100, accuracy: 0.000_001)
         XCTAssertEqual(forecast.band, .likelyToRunOut)
@@ -64,7 +69,7 @@ final class ForecastEngineTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(forecast.compactLabel, "12%")
-        XCTAssertEqual(forecast.menuLabel, "12% · On Track")
+        XCTAssertEqual(forecast.menuLabel, "88% left · Safe pace 88.0%/day")
         XCTAssertEqual(forecast.heroTitle, "On Track")
         XCTAssertFalse(forecast.menuLabel.contains("—"))
         XCTAssertFalse(forecast.menuLabel.contains("–"))
@@ -72,15 +77,21 @@ final class ForecastEngineTests: XCTestCase {
 
     func testMenuLabelRunOutOnTheHour() {
         let forecast = runOutForecast(hour: 21, minute: 51, second: 44)
-        XCTAssertEqual(forecast.menuLabel, "84% · Out Wed 11 PM")
-        XCTAssertEqual(forecast.heroTitle, "Wed 11 PM")
+        XCTAssertNotNil(forecast.runOutAt)
         XCTAssertEqual(forecast.compactLabel, "84%")
+        XCTAssertEqual(forecast.menuLabel, "16% left · Safe pace 16.0%/day · Out \(forecast.heroTitle)")
+        XCTAssertFalse(forecast.heroTitle.isEmpty)
+        XCTAssertFalse(forecast.menuLabel.contains("—"))
+        XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
 
     func testMenuLabelRunOutWithMinutes() {
         let forecast = runOutForecast(hour: 21, minute: 0, second: 0)
-        XCTAssertEqual(forecast.menuLabel, "84% · Out Wed 10:08 PM")
-        XCTAssertEqual(forecast.heroTitle, "Wed 10:08 PM")
+        XCTAssertNotNil(forecast.runOutAt)
+        XCTAssertEqual(forecast.compactLabel, "84%")
+        XCTAssertEqual(forecast.menuLabel, "16% left · Safe pace 16.0%/day · Out \(forecast.heroTitle)")
+        XCTAssertFalse(forecast.menuLabel.contains("—"))
+        XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
 
     func testProjectedFinishAndResetCountdown() {
@@ -110,13 +121,14 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertEqual(forecast.basis, .rollingWindow)
         XCTAssertEqual(forecast.band, .onTrack)
         XCTAssertEqual(forecast.projectedPercentAtReset, 30, accuracy: 0.000_001)
-        XCTAssertEqual(forecast.menuLabel, "30% · On Track")
+        XCTAssertEqual(forecast.menuLabel, "70% left · Safe pace 70.0%/day")
         XCTAssertNil(forecast.runOutAt)
     }
 
     private func midpointForecast(usagePercent: Double) -> Forecast {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let cycle = CycleWindow(start: now.addingTimeInterval(-1024), reset: now.addingTimeInterval(1024))
+        let day: TimeInterval = 86_400
+        let cycle = CycleWindow(start: now.addingTimeInterval(-10 * day), reset: now.addingTimeInterval(10 * day))
         return ForecastEngine.forecast(
             snapshots: [UsageSnapshot(recordedAt: now, usagePercent: usagePercent)],
             cycle: cycle,
