@@ -241,7 +241,7 @@ public enum ForecastEngine {
         now: Date
     ) -> Forecast {
         let compactLabel = ForecastDisplay.compactMenuLabel(percentLeft)
-        let menuLabel = ForecastDisplay.menuLabel(
+        let menuLabel = MenuBarCopy.menuLabel(
             percentLeft: percentLeft,
             band: band,
             runOutAt: runOutAt,

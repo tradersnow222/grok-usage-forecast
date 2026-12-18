@@ -84,19 +84,19 @@ final class PopoverCopyTests: XCTestCase {
         let friday = localDate(year: 2026, month: 12, day: 18, hour: 9, minute: 0)
         let monday = localDate(year: 2026, month: 12, day: 21, hour: 22, minute: 0)
         XCTAssertEqual(
-            ForecastDisplay.menuLabel(percentLeft: 76.7, band: .likelyToRunOut, runOutAt: monday, now: friday),
+            MenuBarCopy.menuLabel(percentLeft: 76.7, band: .likelyToRunOut, runOutAt: monday, now: friday),
             "77% left · Runs out Mon"
         )
         XCTAssertEqual(
-            ForecastDisplay.menuLabel(percentLeft: 76.6, band: .onTrack, runOutAt: nil, now: friday),
+            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .onTrack, runOutAt: nil, now: friday),
             "77% left · Safe"
         )
         XCTAssertEqual(
-            ForecastDisplay.menuLabel(percentLeft: 76.6, band: .tightPace, runOutAt: nil, now: friday),
+            MenuBarCopy.menuLabel(percentLeft: 76.6, band: .tightPace, runOutAt: nil, now: friday),
             "77% left · Watch"
         )
         XCTAssertEqual(
-            ForecastDisplay.menuLabel(percentLeft: 0.2, band: .likelyToRunOut, runOutAt: nil, now: friday),
+            MenuBarCopy.menuLabel(percentLeft: 0.2, band: .likelyToRunOut, runOutAt: nil, now: friday),
             "0% left · Out"
         )
         XCTAssertEqual(ForecastDisplay.compactMenuLabel(76.7), "77%")
@@ -104,7 +104,7 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertEqual(ForecastDisplay.runOutPhrase(soon, now: friday), "Runs out today")
         let tomorrow = friday.addingTimeInterval(20 * 3_600)
         XCTAssertEqual(ForecastDisplay.runOutPhrase(tomorrow, now: friday), "Runs out tomorrow")
-        let label = ForecastDisplay.menuLabel(percentLeft: 77, band: .onTrack, runOutAt: nil, now: friday)
+        let label = MenuBarCopy.menuLabel(percentLeft: 77, band: .onTrack, runOutAt: nil, now: friday)
         XCTAssertFalse(label.contains("—"))
         XCTAssertFalse(label.contains("–"))
     }

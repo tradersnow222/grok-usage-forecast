@@ -42,39 +42,6 @@ public enum ForecastDisplay {
         "\(wholeNumber(percentLeft))%"
     }
 
-    public static func menuLabel(
-        percentLeft: Double,
-        band: PaceBand,
-        runOutAt: Date?,
-        now: Date
-    ) -> String {
-        let left = "\(wholeNumber(percentLeft))% left"
-        let status = menuStatus(percentLeft: percentLeft, band: band, runOutAt: runOutAt, now: now)
-        return "\(left) · \(status)"
-    }
-
-    public static func menuStatus(
-        percentLeft: Double,
-        band: PaceBand,
-        runOutAt: Date?,
-        now: Date
-    ) -> String {
-        if wholeNumber(percentLeft) <= 0 {
-            return "Out"
-        }
-        if let runOutAt {
-            return runOutPhrase(runOutAt, now: now)
-        }
-        switch band {
-        case .onTrack:
-            return "Safe"
-        case .tightPace:
-            return "Watch"
-        case .likelyToRunOut:
-            return "At Risk"
-        }
-    }
-
     /// `Runs out Mon`, or `Runs out today` / `Runs out tomorrow` when exhaustion is within 24 hours.
     public static func runOutPhrase(_ date: Date, now: Date) -> String {
         let delta = date.timeIntervalSince(now)
