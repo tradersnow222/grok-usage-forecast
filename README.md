@@ -1,40 +1,50 @@
-# Grok Usage Forecast
+<div align="center">
 
-See your weekly Grok burn pace and when usage runs out, right from the macOS menu bar.
+<h1>Grok Usage Forecast</h1>
 
-[![Latest Release](https://img.shields.io/github/v/release/tradersnow222/grok-usage-forecast?label=Latest%20Release)](https://github.com/tradersnow222/grok-usage-forecast/releases/latest)
-[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black)](https://github.com/tradersnow222/grok-usage-forecast/releases/latest)
-[![Signed & Notarized](https://img.shields.io/badge/Signed%20%26%20Notarized-yes-success)](https://github.com/tradersnow222/grok-usage-forecast/releases/latest)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It shows how fast you are using it and tells you the exact day it will run out, so you never get surprised.</p>
 
-**[Download for macOS](https://github.com/tradersnow222/grok-usage-forecast/releases/latest)**
+<p>
+<a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest"><img src="https://img.shields.io/github/v/release/tradersnow222/grok-usage-forecast?label=Latest%20Release" alt="Latest Release" /></a>
+<a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest"><img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14+" /></a>
+<a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest"><img src="https://img.shields.io/badge/Signed%20%26%20Notarized-yes-success" alt="Signed &amp; Notarized" /></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
+</p>
 
-<p align="center"><img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="400" /></p>
+<img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="420" />
 
-## Install
+<h2><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/latest">Download for macOS</a></h2>
 
-1. Open the DMG
-2. Drag Grok Usage Forecast to Applications
-3. Click the menu bar icon and sign in to Grok
+<p><sub>Free for macOS 14+ · Signed and notarized by Apple</sub></p>
 
-## Features
+</div>
 
-- Percent used and a live burn pace in the menu bar
-- Traffic-light status: On Track, Watch, and At Risk
-- An actionable target pace: stay under X%/day to last until reset
-- An interactive weekly usage chart
-- A macOS desktop widget
+## How to Install
+
+1. Click **Download for macOS** above to get the `.dmg` file.
+2. Double-click the file and drag **Grok Usage Forecast** into your **Applications** folder.
+3. Open it from **Applications** and look for the small gauge icon in your Mac's top menu bar.
+4. Click the icon and sign in to your Grok account. Your weekly usage shows up right away.
+5. Optional: click the gear icon and turn on **Launch at Login** so it starts automatically.
+
+## What You Get
+
+- **Live Menu Bar Tracker:** See your percent used and the day your limit will run out right at the top of your Mac.
+- **Simple Color Status:** Green (**On Track**), yellow (**Watch**), or red (**At Risk**) tells you at a glance if you are using Grok too fast.
+- **Daily Pace Goal:** Shows the exact daily percent to stay under so your usage lasts until your weekly reset.
+- **Weekly Usage Chart:** See how your usage added up day by day over the week.
+- **Desktop Widget:** Pin a live usage card right on your Mac desktop. Just right-click your desktop, choose **Edit Widgets**, search **Grok Usage Forecast**, and drag it where you want it.
 
 ## Privacy & Security
 
 Grok Usage Forecast runs 100% on your Mac.
 
-- Execution stays on device. There are no external servers and no telemetry.
-- Sign-in uses an isolated local WebKit session on grok.com.
-- No Keychain prompts.
-- No Full Disk Access.
-- No browser cookie scraping.
-- Local data stays in `~/Library/Application Support/grok-usage-forecast/`.
+- **No outside servers:** Nothing is sent anywhere else.
+- **No tracking:** There is no tracking or telemetry.
+- **No Keychain popups:** You will not see Keychain password prompts.
+- **No Full Disk Access:** It never asks for Full Disk Access.
+- **No reading your browser cookies:** Sign-in happens in its own private window inside the app.
+- **Your data stays on your Mac:** It is saved locally in `~/Library/Application Support/grok-usage-forecast/`.
 
 <details>
 <summary>Build from source (developers)</summary>
