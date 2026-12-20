@@ -14,4 +14,4 @@ CODE_SIGNING_ALLOWED = NO
 
 // Empty until a Sparkle EdDSA public key is generated. Paste the public key here.
 // The matching private key stays in the macOS Keychain and is never committed.
-SPARKLE_PUBLIC_ED_KEY =
+SPARKLE_PUBLIC_ED_KEY = 1FjvZEqvXHwj6jw5uJFiDGRzsRXCq1mq9cmOYD9D40U=

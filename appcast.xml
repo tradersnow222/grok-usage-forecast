@@ -1,9 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>Grok Usage Forecast</title>
-        <link>https://github.com/tradersnow222/grok-usage-forecast</link>
-        <description>Updates for Grok Usage Forecast.</description>
-        <language>en</language>
+        <item>
+            <title>1.3.0</title>
+            <pubDate>Sun, 20 Dec 2026 13:38:23 -0800</pubDate>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.0/Grok-Usage-Forecast-1.3.0.dmg" length="3676276" type="application/octet-stream" sparkle:edSignature="qbSpKnUPX3hPZ4HeRdRbPpNR3ubQ/GUvHssn6cYPYrDejBAuxgLk1pCXk7Go8/4iS+kN6IQLR1tFlKZKlnbzBQ=="/>
+        </item>
     </channel>
 </rss>
