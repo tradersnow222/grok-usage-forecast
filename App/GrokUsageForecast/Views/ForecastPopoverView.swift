@@ -4,6 +4,7 @@ import GrokUsageForecast
 // User rule: SwiftUI-first menu bar popover. SF Rounded, tabular numerals, system materials.
 struct ForecastPopoverView: View {
     @ObservedObject var model: UsageForecastModel
+    @ObservedObject var updates: UpdateController
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @State private var showSettings = false
@@ -11,13 +12,14 @@ struct ForecastPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            UpdateAvailableRow(updates: updates)
             mainContent
             if let notice = currentNotice {
                 noticeButton(notice)
             }
             footer
             if showSettings {
-                PopoverSettingsSection(model: model)
+                PopoverSettingsSection(model: model, updates: updates)
             }
         }
         .padding(16)
@@ -29,8 +31,8 @@ struct ForecastPopoverView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("Grok Usage")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.primary)
             Spacer(minLength: 8)
             if model.isSignedIn {
                 statusPill

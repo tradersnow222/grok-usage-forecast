@@ -67,7 +67,7 @@ Swift package tests:
 swift test
 ```
 
-`scripts/build-and-notarize.sh` is the release command. It builds the `GrokUsageForecast` scheme from `App/GrokUsageForecast.xcodeproj` in Release, signs the app with your Developer ID and the hardened runtime, submits the app with `notarytool`, and staples the ticket. It then writes `dist/Grok-Usage-Forecast-<version>.dmg` (the version is `MARKETING_VERSION`) with an Applications shortcut, signs that disk image, submits it for notarization, staples it, and prints `shasum -a 256`.
+`scripts/build-and-notarize.sh` is the release command. It builds the `GrokUsageForecast` scheme from `App/GrokUsageForecast.xcodeproj` in Release, signs the app with your Developer ID and the hardened runtime, submits the app with `notarytool`, and staples the ticket. It then writes `dist/Grok-Usage-Forecast-<version>.dmg` (the version is `MARKETING_VERSION`) with an Applications shortcut, signs that disk image, submits it for notarization, staples it, and prints `shasum -a 256`. Sparkle update signing and `appcast.xml` publishing are documented in `RELEASING.md`.
 
 Required environment variables:
 

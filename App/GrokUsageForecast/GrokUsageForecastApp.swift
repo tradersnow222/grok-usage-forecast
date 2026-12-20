@@ -6,10 +6,11 @@ import SwiftUI
 struct ForecastApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = UsageForecastModel()
+    @StateObject private var updates = UpdateController()
 
     var body: some Scene {
         MenuBarExtra {
-            ForecastPopoverView(model: model)
+            ForecastPopoverView(model: model, updates: updates)
         } label: {
             MenuBarLabel(model: model)
         }
