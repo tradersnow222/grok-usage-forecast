@@ -15,13 +15,13 @@
 
 <img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="400" />
 
-<h3><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.0/Grok-Usage-Forecast-1.3.0.dmg">Download for macOS</a></h3>
+<h3><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.1/Grok-Usage-Forecast-1.3.1.dmg">Download for macOS</a></h3>
 
 </div>
 
 ## How to Install
 
-1. [Download](https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.0/Grok-Usage-Forecast-1.3.0.dmg) and open the `.dmg`.
+1. [Download](https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.1/Grok-Usage-Forecast-1.3.1.dmg) and open the `.dmg`.
 2. Drag **Grok Usage Forecast** into **Applications**.
 3. Open it and click the gauge icon in your menu bar.
 4. Sign in to your Grok account.
