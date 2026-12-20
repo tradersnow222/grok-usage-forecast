@@ -7,14 +7,11 @@ import WidgetKit
 extension UsageForecastModel {
     var usagePercentValue: Double? {
         guard isSignedIn else { return nil }
-        if let forecast {
-            return forecast.usagePercent
-        }
-        return latestUsagePercent
-    }
-
-    var latestUsagePercent: Double? {
-        snapshots.max(by: { $0.recordedAt < $1.recordedAt })?.usagePercent
+        return ForecastDisplay.visibleUsagePercent(
+            forecastPercent: forecast?.usagePercent,
+            cycleReset: cycle?.reset,
+            now: Date()
+        )
     }
 
     /// Countdown when the cycle is known. Unknown cycles stay on the syncing copy.
@@ -25,29 +22,15 @@ extension UsageForecastModel {
         return text
     }
 
-    /// One writer. Publishes engine outputs. A nil cycle keeps percent left and drops the countdown.
+    /// One writer. Publishes engine outputs. A missing current-cycle forecast stays on Syncing.
     func publishWidgetSnapshot(now: Date) {
-        let known = cycle != nil && forecast != nil
-        let usage = forecast?.usagePercent ?? (cycle == nil ? latestUsagePercent : nil)
-        let snapshot = WidgetForecastSnapshot.assembled(
+        let snapshot = WidgetForecastSnapshot.hostSnapshot(
             isSignedIn: isSignedIn,
-            usagePercent: usage,
-            projectedEndPercent: forecast?.projectedPercentAtReset,
-            band: forecast?.band,
-            runOutText: forecast?.runOutAt == nil ? nil : forecast?.heroTitle,
-            resetText: known ? forecast?.resetCountdownText : nil,
-            cycleKnown: known,
+            forecast: forecast,
+            cycleReset: cycle?.reset,
             sparkline: sparkSamples.map(\.percent),
-            updatedAt: isSignedIn ? lastUpdated : nil,
+            updatedAt: lastUpdated,
             now: now,
-            reset: cycle?.reset,
-            confidence: known ? forecast?.confidence.rawValue : nil,
-            lowerBoundPercent: known ? forecast?.lowerBoundPercent : nil,
-            upperBoundPercent: known ? forecast?.upperBoundPercent : nil,
-            percentLeft: known ? forecast?.percentLeft : nil,
-            safeDailyPacePercent: known ? forecast?.safeDailyPacePercent : nil,
-            dailyBurnPercent: known ? forecast?.dailyBurnPercent : nil,
-            burnReady: known && (forecast?.burnReady ?? false),
             burnRateMode: burnRateMode.rawValue
         )
         do {

@@ -24,7 +24,11 @@ public enum ForecastEngine {
         let elapsed = max(0, now.timeIntervalSince(cycle.start))
         let remaining = max(0, cycle.reset.timeIntervalSince(now))
         let cycleLength = max(cycle.reset.timeIntervalSince(cycle.start), 1)
-        let safePace = safeDailyPace(percentLeft: percentLeft, remaining: remaining)
+        let safePace = ForecastDisplay.safeDailyPacePercent(
+            percentLeft: percentLeft,
+            now: now,
+            reset: cycle.reset
+        )
         let rolling = rollingVelocity(inCycle, now: now)
         let elapsedHours = elapsed / 3_600
         let shortHistory = samplesAreShort(inCycle)
@@ -106,14 +110,6 @@ public enum ForecastEngine {
         if left <= 0 { return 0 }
         if left >= 100 { return 100 }
         return left
-    }
-
-    /// Remaining percent spread across the days left. Under one day, the pace is the rest of the allowance.
-    private static func safeDailyPace(percentLeft: Double, remaining: TimeInterval) -> Double {
-        let remainingDays = max(0, remaining) / secondsPerDay
-        let divisor = max(remainingDays, 1)
-        let pace = percentLeft / divisor
-        return pace.isFinite && pace > 0 ? pace : 0
     }
 
     private static func shrunkDailyBurn(

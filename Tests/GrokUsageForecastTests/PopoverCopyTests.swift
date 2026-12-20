@@ -142,6 +142,10 @@ final class PopoverCopyTests: XCTestCase {
             PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0, reset: reset),
             "Weekly limit reached"
         )
+        XCTAssertEqual(
+            PopoverCopy.insightLine(runOutAt: nil, band: .onTrack, percentLeft: 0.4, reset: reset),
+            "On track through Thu, Dec 24"
+        )
         XCTAssertFalse(line.contains("\u{2014}"))
         XCTAssertFalse(line.contains("\u{2013}"))
     }
@@ -226,6 +230,10 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 18, safePerDay: 12, burnReady: true, mode: .perHour),
+            "Try reducing to 0.5% per hour"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 13.2, safePerDay: 13, burnReady: true, mode: .perHour),
             "On pace"
         )
         XCTAssertEqual(

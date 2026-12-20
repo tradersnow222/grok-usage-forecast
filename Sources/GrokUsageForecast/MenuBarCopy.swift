@@ -15,7 +15,7 @@ public enum MenuBarCopy {
         mode: BurnRateDisplayMode = .perDay
     ) -> String {
         let used = ForecastDisplay.wholeUsedText(usagePercent)
-        if ForecastDisplay.wholeNumber(usagePercent) >= 100 {
+        if usagePercent.isFinite, usagePercent >= 100 {
             return "\(used) · Out"
         }
         let detail = menuDetail(
