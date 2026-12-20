@@ -3,6 +3,15 @@
     <channel>
         <title>Grok Usage Forecast</title>
         <item>
+            <title>1.3.2</title>
+            <pubDate>Sun, 20 Dec 2026 15:28:00 -0800</pubDate>
+            <sparkle:version>14</sparkle:version>
+            <sparkle:shortVersionString>1.3.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[Checks for updates automatically every hour and shows a clear update banner with a one-click Update button when a new version is available.]]></description>
+            <enclosure url="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.2/Grok-Usage-Forecast-1.3.2.dmg" sparkle:edSignature="0bdoICJRe7T9FoNY3mDE2cRBon3X6gdD0e3JDBDmIJNSOGytOQjjIKkfcEK6HGEXCJGJ4uHzQapqrJX8KGLuCg==" length="3705444" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>1.3.1</title>
             <pubDate>Sun, 20 Dec 2026 14:50:27 -0800</pubDate>
             <sparkle:version>13</sparkle:version>
