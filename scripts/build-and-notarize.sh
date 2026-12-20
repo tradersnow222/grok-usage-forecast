@@ -134,6 +134,36 @@ WIDGET_ENTITLEMENTS="${WORK}/widget.entitlements"
 resolve_entitlements "${ROOT}/App/GrokUsageForecast/GrokUsageForecast.entitlements" "${APP_ENTITLEMENTS}"
 resolve_entitlements "${ROOT}/App/GrokUsageForecastWidget/GrokUsageForecastWidget.entitlements" "${WIDGET_ENTITLEMENTS}"
 
+# Sign Sparkle nested helpers inside out. Do not use --deep: Downloader.xpc keeps its own entitlements.
+sign_sparkle() {
+  local app="$1"
+  local framework="${app}/Contents/Frameworks/Sparkle.framework"
+  if [[ ! -d "${framework}" ]]; then
+    echo "error: Sparkle.framework is missing from the app bundle" >&2
+    exit 1
+  fi
+  local current
+  current="$(readlink "${framework}/Versions/Current")"
+  local version_dir="${framework}/Versions/${current}"
+  local installer="${version_dir}/XPCServices/Installer.xpc"
+  local downloader="${version_dir}/XPCServices/Downloader.xpc"
+  if [[ -d "${installer}" ]]; then
+    codesign --force --sign "${CODESIGN_IDENTITY}" --options runtime --timestamp "${installer}"
+  fi
+  if [[ -d "${downloader}" ]]; then
+    codesign --force --sign "${CODESIGN_IDENTITY}" --options runtime --timestamp --preserve-metadata=entitlements "${downloader}"
+  fi
+  if [[ -e "${version_dir}/Autoupdate" ]]; then
+    codesign --force --sign "${CODESIGN_IDENTITY}" --options runtime --timestamp "${version_dir}/Autoupdate"
+  fi
+  if [[ -d "${version_dir}/Updater.app" ]]; then
+    codesign --force --sign "${CODESIGN_IDENTITY}" --options runtime --timestamp "${version_dir}/Updater.app"
+  fi
+  codesign --force --sign "${CODESIGN_IDENTITY}" --options runtime --timestamp "${framework}"
+}
+
+sign_sparkle "${APP_COPY}"
+
 # Sign nested app extensions before the host bundle.
 shopt -s nullglob
 for plugin in "${APP_COPY}/Contents/PlugIns/"*.appex; do

@@ -133,13 +133,19 @@ struct PaceStatCell: View {
 
 struct PopoverSettingsSection: View {
     @ObservedObject var model: UsageForecastModel
+    @ObservedObject var updates: UpdateController
     private let loginItems: any LoginItemRegistering
 
     @State private var launchesAtLogin: Bool
     @State private var loginItemNote: String?
 
-    init(model: UsageForecastModel, loginItems: (any LoginItemRegistering)? = nil) {
+    init(
+        model: UsageForecastModel,
+        updates: UpdateController,
+        loginItems: (any LoginItemRegistering)? = nil
+    ) {
         self.model = model
+        self.updates = updates
         let service = loginItems ?? SystemLoginItemService()
         self.loginItems = service
         _launchesAtLogin = State(initialValue: service.isEnabled)
@@ -158,6 +164,7 @@ struct PopoverSettingsSection: View {
                 .font(.body)
             Toggle("Launch at Login", isOn: launchAtLoginBinding)
                 .font(.body)
+            UpdateSettingsSection(updates: updates)
             if let loginItemNote {
                 Text(loginItemNote)
                     .font(.caption2)
