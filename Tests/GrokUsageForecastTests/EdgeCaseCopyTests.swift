@@ -278,28 +278,28 @@ final class EdgeCaseCopyTests: XCTestCase {
         XCTAssertNil(
             ForecastDisplay.visibleUsagePercent(
                 forecastPercent: priorPercent,
-                cycle: priorCycle,
+                cycleReset: priorCycle.reset,
                 now: afterReset
             )
         )
         XCTAssertNil(
             ForecastDisplay.visibleUsagePercent(
                 forecastPercent: nil,
-                cycle: nextCycle,
+                cycleReset: nextCycle.reset,
                 now: afterReset
             )
         )
         XCTAssertNil(
             ForecastDisplay.visibleUsagePercent(
                 forecastPercent: nil,
-                cycle: nil,
+                cycleReset: nil,
                 now: afterReset
             )
         )
         XCTAssertEqual(
             ForecastDisplay.visibleUsagePercent(
                 forecastPercent: 4,
-                cycle: nextCycle,
+                cycleReset: nextCycle.reset,
                 now: afterReset
             ),
             4
@@ -309,7 +309,7 @@ final class EdgeCaseCopyTests: XCTestCase {
             isSignedIn: true,
             usagePercent: ForecastDisplay.visibleUsagePercent(
                 forecastPercent: nil,
-                cycle: nextCycle,
+                cycleReset: nextCycle.reset,
                 now: afterReset
             ),
             projectedEndPercent: nil,

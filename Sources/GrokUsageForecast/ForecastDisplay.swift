@@ -43,10 +43,10 @@ public enum ForecastDisplay {
     /// so last cycle's final percent cannot appear under a Syncing pill.
     public static func visibleUsagePercent(
         forecastPercent: Double?,
-        cycle: CycleWindow?,
+        cycleReset: Date?,
         now: Date
     ) -> Double? {
-        guard let cycle, cycle.reset > now else { return nil }
+        guard let cycleReset, cycleReset > now else { return nil }
         guard let forecastPercent, forecastPercent.isFinite else { return nil }
         return forecastPercent
     }

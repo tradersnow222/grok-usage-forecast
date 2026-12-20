@@ -9,7 +9,7 @@ extension UsageForecastModel {
         guard isSignedIn else { return nil }
         return ForecastDisplay.visibleUsagePercent(
             forecastPercent: forecast?.usagePercent,
-            cycle: cycle,
+            cycleReset: cycle?.reset,
             now: Date()
         )
     }
@@ -27,7 +27,7 @@ extension UsageForecastModel {
         let known = cycle != nil && forecast != nil
         let usage = ForecastDisplay.visibleUsagePercent(
             forecastPercent: forecast?.usagePercent,
-            cycle: cycle,
+            cycleReset: cycle?.reset,
             now: now
         )
         let snapshot = WidgetForecastSnapshot.assembled(
