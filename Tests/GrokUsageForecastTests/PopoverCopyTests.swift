@@ -47,8 +47,8 @@ final class PopoverCopyTests: XCTestCase {
         let morning = localDate(year: 2026, month: 1, day: 2, hour: 0, minute: 5)
         XCTAssertEqual(PopoverCopy.exhaustionMoment(morning), "Jan 2 at 12:05 AM")
         let line = PopoverCopy.insightLine(runOutAt: runOut)
-        XCTAssertFalse(line.contains("—"))
-        XCTAssertFalse(line.contains("–"))
+        XCTAssertFalse(line.contains("\u{2014}"))
+        XCTAssertFalse(line.contains("\u{2013}"))
     }
 
     func testQuotaAndCycleFractionsClamp() {
@@ -125,8 +125,8 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertEqual(PopoverCopy.resetWeekday(reset), "Thu Dec 24")
         XCTAssertEqual(PopoverCopy.weekdayComma(reset), "Thu, Dec 24")
         let line = PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true)
-        XCTAssertFalse(line.contains("—"))
-        XCTAssertFalse(line.contains("–"))
+        XCTAssertFalse(line.contains("\u{2014}"))
+        XCTAssertFalse(line.contains("\u{2013}"))
     }
 
     func testCenterpieceCallout() {
@@ -142,16 +142,16 @@ final class PopoverCopyTests: XCTestCase {
             PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0, reset: reset),
             "Weekly limit reached"
         )
-        XCTAssertFalse(line.contains("—"))
-        XCTAssertFalse(line.contains("–"))
+        XCTAssertFalse(line.contains("\u{2014}"))
+        XCTAssertFalse(line.contains("\u{2013}"))
     }
 
     func testChartHeaderCopy() {
         XCTAssertEqual(PopoverCopy.chartTitle, "WEEKLY USAGE")
-        XCTAssertEqual(PopoverCopy.chartSubtitle, "Cumulative % used")
+        XCTAssertEqual(PopoverCopy.chartSubtitle, "Actual · Forecast")
         let line = "\(PopoverCopy.chartTitle) \(PopoverCopy.chartSubtitle)"
-        XCTAssertFalse(line.contains("—"))
-        XCTAssertFalse(line.contains("–"))
+        XCTAssertFalse(line.contains("\u{2014}"))
+        XCTAssertFalse(line.contains("\u{2013}"))
     }
 
     func testChartDayTicksNeverRepeatADay() {
@@ -174,8 +174,8 @@ final class PopoverCopyTests: XCTestCase {
         let reset = localDate(year: 2026, month: 12, day: 24, hour: 6, minute: 9)
         let range = PopoverCopy.windowRange(start: start, reset: reset)
         XCTAssertEqual(range, "Dec 17 - Dec 24")
-        XCTAssertFalse(range.contains("—"))
-        XCTAssertFalse(range.contains("–"))
+        XCTAssertFalse(range.contains("\u{2014}"))
+        XCTAssertFalse(range.contains("\u{2013}"))
         XCTAssertEqual(DashboardURL.preferredUsageURL.absoluteString, "https://grok.com/dashboard/usage")
     }
 
@@ -190,6 +190,94 @@ final class PopoverCopyTests: XCTestCase {
         )
         let line = PopoverCopy.insightLine(runOutAt: nil, band: .likelyToRunOut, percentLeft: 0)
         XCTAssertFalse(line.contains("On track"))
+    }
+
+    func testPaceDeltaLabel() {
+        XCTAssertNil(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: false, mode: .perDay)
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 13.2, safePerDay: 13, burnReady: true, mode: .perDay),
+            "On pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 13, safePerDay: 13.4, burnReady: true, mode: .perDay),
+            "On pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: true, mode: .perDay),
+            "+4%/day over pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 10, safePerDay: 13, burnReady: true, mode: .perDay),
+            "-3%/day under pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 18.4, safePerDay: 4, burnReady: true, mode: .perDay),
+            "+14%/day over pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 4.2, safePerDay: 1.1, burnReady: true, mode: .perDay),
+            "+3.1%/day over pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: true, mode: .runOut),
+            "+4%/day over pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 18, safePerDay: 12, burnReady: true, mode: .perHour),
+            "On pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 48, safePerDay: 24, burnReady: true, mode: .perHour),
+            "+1%/hr over pace"
+        )
+        XCTAssertEqual(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 12, safePerDay: 36, burnReady: true, mode: .perHour),
+            "-1%/hr under pace"
+        )
+        XCTAssertNil(
+            PopoverCopy.paceDeltaLabel(burnPerDay: .nan, safePerDay: 13, burnReady: true, mode: .perDay)
+        )
+        XCTAssertNil(
+            PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: .infinity, burnReady: true, mode: .perDay)
+        )
+        let over = PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: true, mode: .perDay) ?? ""
+        let under = PopoverCopy.paceDeltaLabel(burnPerDay: 10, safePerDay: 13, burnReady: true, mode: .perDay) ?? ""
+        XCTAssertFalse(over.contains("\u{2014}"))
+        XCTAssertFalse(over.contains("\u{2013}"))
+        XCTAssertFalse(under.contains("\u{2014}"))
+        XCTAssertFalse(under.contains("\u{2013}"))
+        XCTAssertTrue(under.hasPrefix("-"))
+    }
+
+    func testExpectedPaceFractionClampsInsideBar() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let reset = start.addingTimeInterval(100)
+        XCTAssertEqual(
+            PopoverCopy.expectedPaceFraction(now: start.addingTimeInterval(40), start: start, reset: reset) ?? -1,
+            0.4,
+            accuracy: 0.000_001
+        )
+        XCTAssertEqual(
+            PopoverCopy.expectedPaceFraction(now: start, start: start, reset: reset) ?? -1,
+            0.02,
+            accuracy: 0.000_001
+        )
+        XCTAssertEqual(
+            PopoverCopy.expectedPaceFraction(now: reset, start: start, reset: reset) ?? -1,
+            0.98,
+            accuracy: 0.000_001
+        )
+        XCTAssertEqual(
+            PopoverCopy.expectedPaceFraction(now: start.addingTimeInterval(-10), start: start, reset: reset) ?? -1,
+            0.02,
+            accuracy: 0.000_001
+        )
+        XCTAssertNil(PopoverCopy.expectedPaceFraction(now: start, start: nil, reset: reset))
+        XCTAssertNil(PopoverCopy.expectedPaceFraction(now: start, start: start, reset: nil))
+        XCTAssertNil(PopoverCopy.expectedPaceFraction(now: start, start: start, reset: start))
+        XCTAssertNil(PopoverCopy.expectedPaceFraction(now: start, start: reset, reset: start))
     }
 
     func testNoticeOnlyWhenStuck() {
