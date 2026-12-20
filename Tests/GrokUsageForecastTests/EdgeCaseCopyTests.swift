@@ -329,6 +329,55 @@ final class EdgeCaseCopyTests: XCTestCase {
         XCTAssertNotEqual(snapshot.percentUsed, priorPercent)
     }
 
+    func testPostResetSnapshotDropsPriorPercentLeft() {
+        let reset = Date(timeIntervalSince1970: 1_800_000_000)
+        let priorCycle = CycleWindow(start: reset.addingTimeInterval(-7 * day), reset: reset)
+        let afterReset = reset.addingTimeInterval(60)
+        let prior = ForecastEngine.forecast(
+            snapshots: [UsageSnapshot(recordedAt: reset.addingTimeInterval(-3_600), usagePercent: 87)],
+            cycle: priorCycle,
+            now: reset.addingTimeInterval(-60)
+        )
+        XCTAssertEqual(prior.usagePercent, 87, accuracy: 0.000_001)
+        XCTAssertEqual(prior.percentLeft, 13, accuracy: 0.000_001)
+
+        let published = WidgetForecastSnapshot.hostSnapshot(
+            isSignedIn: true,
+            forecast: prior,
+            cycleReset: priorCycle.reset,
+            sparkline: [87],
+            updatedAt: afterReset,
+            now: afterReset,
+            burnRateMode: BurnRateDisplayMode.perDay.rawValue
+        )
+        XCTAssertEqual(published.state, "syncing")
+        XCTAssertNil(published.percentLeft)
+        XCTAssertNil(published.percentUsed)
+        XCTAssertTrue(published.sparkline.isEmpty)
+
+        let assembled = WidgetForecastSnapshot.assembled(
+            isSignedIn: true,
+            usagePercent: nil,
+            projectedEndPercent: prior.projectedPercentAtReset,
+            band: prior.band,
+            runOutText: nil,
+            resetText: prior.resetCountdownText,
+            cycleKnown: true,
+            sparkline: [87],
+            updatedAt: afterReset,
+            now: afterReset,
+            reset: priorCycle.reset,
+            percentLeft: prior.percentLeft,
+            safeDailyPacePercent: prior.safeDailyPacePercent,
+            dailyBurnPercent: prior.dailyBurnPercent,
+            burnReady: prior.burnReady
+        )
+        XCTAssertEqual(assembled.state, "syncing")
+        XCTAssertNil(assembled.percentLeft)
+        XCTAssertNil(assembled.percentUsed)
+        XCTAssertNotEqual(assembled.percentUsed, 87)
+    }
+
     func testPercentageRatesAlwaysIncludePercentSign() {
         let lines = [
             PopoverCopy.burnRateValue(burnPerDay: 18, burnReady: true, mode: .perDay),
