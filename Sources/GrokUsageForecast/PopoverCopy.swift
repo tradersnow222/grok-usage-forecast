@@ -116,8 +116,9 @@ public enum PopoverCopy {
     }
 
     /// Burn versus the safe pace. Nil while the burn rate is still settling.
-    /// `On pace` within half a unit of the active mode. Otherwise `+4%/day over pace`
-    /// or `-3%/day under pace`, using the same rate precision as the burn value.
+    /// `On pace` within half a unit of the active mode. Over pace uses the same
+    /// safe budget number as the banner, for example `Try reducing to 13% per day`.
+    /// Under pace stays `-3%/day under pace`, using the same rate precision as the burn value.
     public static func paceDeltaLabel(
         burnPerDay: Double,
         safePerDay: Double,
@@ -128,11 +129,13 @@ public enum PopoverCopy {
         let hourly = mode == .perHour
         let delta = hourly ? (burnPerDay - safePerDay) / 24 : (burnPerDay - safePerDay)
         if abs(delta) < 0.5 { return "On pace" }
+        if delta > 0 {
+            let budget = hourly ? safePerDay / 24 : safePerDay
+            let unit = hourly ? "per hour" : "per day"
+            return "Try reducing to \(ForecastDisplay.rateNumber(budget))% \(unit)"
+        }
         let unit = hourly ? "/hr" : "/day"
         let number = paceDeltaNumber(abs(delta))
-        if delta > 0 {
-            return "+\(number)%\(unit) over pace"
-        }
         return "-\(number)%\(unit) under pace"
     }
 

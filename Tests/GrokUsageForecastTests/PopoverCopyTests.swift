@@ -206,7 +206,7 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: true, mode: .perDay),
-            "+4%/day over pace"
+            "Try reducing to 13% per day"
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 10, safePerDay: 13, burnReady: true, mode: .perDay),
@@ -214,15 +214,15 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 18.4, safePerDay: 4, burnReady: true, mode: .perDay),
-            "+14%/day over pace"
+            "Try reducing to 4.0% per day"
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 4.2, safePerDay: 1.1, burnReady: true, mode: .perDay),
-            "+3.1%/day over pace"
+            "Try reducing to 1.1% per day"
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 17, safePerDay: 13, burnReady: true, mode: .runOut),
-            "+4%/day over pace"
+            "Try reducing to 13% per day"
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 18, safePerDay: 12, burnReady: true, mode: .perHour),
@@ -230,7 +230,7 @@ final class PopoverCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 48, safePerDay: 24, burnReady: true, mode: .perHour),
-            "+1%/hr over pace"
+            "Try reducing to 1.0% per hour"
         )
         XCTAssertEqual(
             PopoverCopy.paceDeltaLabel(burnPerDay: 12, safePerDay: 36, burnReady: true, mode: .perHour),

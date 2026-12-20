@@ -31,8 +31,8 @@ struct ForecastPopoverView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("Grok Usage")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.primary)
             Spacer(minLength: 8)
             if model.isSignedIn {
                 statusPill
