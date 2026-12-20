@@ -2,24 +2,40 @@ import SwiftUI
 import GrokUsageForecast
 
 // User rule: reusable SwiftUI pieces stay in dedicated files under 300 lines.
-struct UpdateAvailableRow: View {
+struct UpdateAvailableBanner: View {
     @ObservedObject var updates: UpdateController
 
     var body: some View {
-        if updates.updateAvailable {
-            Button {
-                updates.checkForUpdates()
-            } label: {
-                Text(UpdateConfiguration.updateAvailableLabel(version: updates.availableVersion))
-                    .font(.caption2.weight(.semibold))
+        let state = UpdateBannerState.make(availableVersion: updates.availableUpdateVersion)
+        if state.isVisible {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.body)
+                    .foregroundStyle(Color.blue)
+                    .accessibilityHidden(true)
+                Text(state.title)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.16), in: Capsule())
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Button(state.actionLabel) {
+                    updates.installAvailableUpdate()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(.blue)
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.blue.opacity(0.35), lineWidth: 0.5)
+            )
             .help("Install the available update")
-            .accessibilityLabel(UpdateConfiguration.updateAvailableLabel(version: updates.availableVersion))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(state.title)
         }
     }
 }

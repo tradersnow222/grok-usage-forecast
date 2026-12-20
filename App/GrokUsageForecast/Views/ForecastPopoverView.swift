@@ -12,7 +12,7 @@ struct ForecastPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            UpdateAvailableRow(updates: updates)
+            UpdateAvailableBanner(updates: updates)
             mainContent
             if let notice = currentNotice {
                 noticeButton(notice)
@@ -26,10 +26,14 @@ struct ForecastPopoverView: View {
         .frame(width: 340, alignment: .leading)
         .background(.thickMaterial)
         .animation(.easeInOut(duration: 0.18), value: showSettings)
+        .onAppear {
+            updates.checkForUpdatesOnPopoverOpen()
+        }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        let banner = UpdateBannerState.make(availableVersion: updates.availableUpdateVersion)
+        return HStack(spacing: 8) {
             Text("Grok Usage")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(.primary)
@@ -41,11 +45,20 @@ struct ForecastPopoverView: View {
                 showSettings.toggle()
             } label: {
                 Image(systemName: "gearshape")
+                    .overlay(alignment: .topTrailing) {
+                        if banner.showGearBadge {
+                            Circle()
+                                .fill(Color.blue)
+                                .frame(width: 7, height: 7)
+                                .offset(x: 2, y: -2)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .help("Settings")
-            .accessibilityLabel("Settings")
+            .accessibilityLabel(banner.showGearBadge ? "Settings, update available" : "Settings")
         }
     }
 

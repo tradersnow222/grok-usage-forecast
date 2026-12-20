@@ -5,9 +5,8 @@ import Sparkle
 
 // User rule: Sparkle stays in the app target. Gentle reminders keep a menu bar app from stealing focus.
 @MainActor
-final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverDelegate {
-    @Published private(set) var updateAvailable = false
-    @Published private(set) var availableVersion: String?
+final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    @Published private(set) var availableUpdateVersion: String?
     @Published private(set) var canCheckForUpdates = false
     @Published private(set) var automaticallyInstallsUpdates = false
     let isUpdaterEnabled: Bool
@@ -25,12 +24,14 @@ final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverD
         // startingUpdater stays false until the public key is present, so unsigned builds never show a Sparkle error alert.
         updaterController = SPUStandardUpdaterController(
             startingUpdater: isUpdaterEnabled,
-            updaterDelegate: nil,
+            updaterDelegate: self,
             userDriverDelegate: self
         )
         bindUpdaterState()
         if isUpdaterEnabled {
+            configureFrequentChecks()
             refreshPublishedState()
+            checkForUpdatesInBackgroundOnLaunch()
         } else {
             updaterController.updater.automaticallyChecksForUpdates = false
             updaterController.updater.automaticallyDownloadsUpdates = false
@@ -40,6 +41,23 @@ final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverD
     func checkForUpdates() {
         guard isUpdaterEnabled else { return }
         updaterController.checkForUpdates(nil)
+    }
+
+    func installAvailableUpdate() {
+        checkForUpdates()
+    }
+
+    func checkForUpdatesOnPopoverOpen() {
+        guard isUpdaterEnabled else { return }
+        let updater = updaterController.updater
+        let due = UpdateCheckCadence.isBackgroundCheckDue(
+            lastCheckDate: updater.lastUpdateCheckDate,
+            now: Date(),
+            interval: UpdateCheckCadence.hourlyInterval,
+            isEnabled: updater.automaticallyChecksForUpdates
+        )
+        guard due else { return }
+        updater.checkForUpdatesInBackground()
     }
 
     func setAutomaticallyInstallsUpdates(_ enabled: Bool) {
@@ -52,6 +70,26 @@ final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverD
         }
         updaterController.updater.automaticallyDownloadsUpdates = enabled
         automaticallyInstallsUpdates = enabled
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        markAvailableUpdate(item)
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        clearAvailableUpdate()
+    }
+
+    func updater(
+        _ updater: SPUUpdater,
+        didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
+        error: Error?
+    ) {
+        guard let error else { return }
+        let nsError = error as NSError
+        if nsError.domain == SUSparkleErrorDomain, nsError.code == Int(SUError.noUpdateError.rawValue) {
+            clearAvailableUpdate()
+        }
     }
 
     func standardUserDriverShouldHandleShowingScheduledUpdate(
@@ -67,16 +105,17 @@ final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverD
         state: SPUUserUpdateState
     ) {
         guard !handleShowingUpdate else { return }
-        availableVersion = update.displayVersionString
-        updateAvailable = true
+        markAvailableUpdate(update)
     }
 
-    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
-        clearAvailableUpdate()
+    private func configureFrequentChecks() {
+        // Apply 1 hour even when a prior install stored Sparkle's 24 hour default in UserDefaults.
+        updaterController.updater.updateCheckInterval = UpdateCheckCadence.hourlyInterval
     }
 
-    func standardUserDriverWillFinishUpdateSession() {
-        clearAvailableUpdate()
+    private func checkForUpdatesInBackgroundOnLaunch() {
+        guard updaterController.updater.automaticallyChecksForUpdates else { return }
+        updaterController.updater.checkForUpdatesInBackground()
     }
 
     private func bindUpdaterState() {
@@ -100,8 +139,17 @@ final class UpdateController: NSObject, ObservableObject, SPUStandardUserDriverD
         automaticallyInstallsUpdates = updaterController.updater.automaticallyDownloadsUpdates
     }
 
+    private func markAvailableUpdate(_ item: SUAppcastItem) {
+        let display = item.displayVersionString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !display.isEmpty {
+            availableUpdateVersion = display
+            return
+        }
+        let version = item.versionString.trimmingCharacters(in: .whitespacesAndNewlines)
+        availableUpdateVersion = version.isEmpty ? nil : version
+    }
+
     private func clearAvailableUpdate() {
-        updateAvailable = false
-        availableVersion = nil
+        availableUpdateVersion = nil
     }
 }
