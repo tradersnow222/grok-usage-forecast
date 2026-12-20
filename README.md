@@ -88,7 +88,7 @@ export BUNDLE_ID_PREFIX="<prefix>"
 
 The script exits with an error if `CODESIGN_IDENTITY` or `NOTARY_KEYCHAIN_PROFILE` is missing, or if `CODESIGN_IDENTITY` is not a Developer ID Application identity.
 
-The default refresh interval is 5 minutes. Intervals of 1 minute and 2 minutes exist, and both are opt-in. Every interval includes jitter. HTTP 429 and HTTP 5xx use exponential backoff, capped at 15 minutes. Refresh pauses while the Mac sleeps or the screen is locked, then runs once on resume.
+The default refresh interval is 1 minute. A 30 second interval is also available, along with 2 minutes, 5 minutes, and 15 minutes. Every interval includes jitter. HTTP 429 and HTTP 5xx use exponential backoff, capped at 15 minutes. Refresh pauses while the Mac sleeps or the screen is locked, then runs once on resume.
 
 The cycle stays empty unless grok.com includes real billing dates, or a single reset that falls inside the next 7 days. The app does not invent a UTC calendar month. On Track is a projected percent under 85. Watch is from 85 up to but not including 100. At Risk is 100 or more.
 

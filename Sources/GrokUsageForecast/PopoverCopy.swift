@@ -104,8 +104,8 @@ public enum PopoverCopy {
         mode: BurnRateDisplayMode = .perDay
     ) -> String {
         let hourly = mode == .perHour
-        guard burnReady, burnPerDay.isFinite, burnPerDay > 0 else { return "Syncing" }
-        return paceRate(hourly ? burnPerDay / 24 : burnPerDay, hourly: hourly)
+        guard burnReady, burnPerDay.isFinite else { return "Syncing" }
+        return paceRate(hourly ? max(0, burnPerDay) / 24 : max(0, burnPerDay), hourly: hourly)
     }
 
     /// `14%/day budget` or `0.6%/hr budget`.
@@ -152,6 +152,7 @@ public enum PopoverCopy {
 
     static func paceRate(_ value: Double, hourly: Bool) -> String {
         let unit = hourly ? "/hr" : "/day"
+        if value == 0 { return "0%\(unit)" }
         return "\(ForecastDisplay.rateNumber(value))%\(unit)"
     }
 

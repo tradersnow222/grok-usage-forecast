@@ -16,9 +16,7 @@ public enum ForecastEngine {
         now: Date,
         history: [CycleArchive] = []
     ) -> Forecast {
-        let inCycle = snapshots
-            .filter { $0.recordedAt >= cycle.start && $0.recordedAt <= cycle.reset && $0.recordedAt <= now }
-            .sorted { $0.recordedAt < $1.recordedAt }
+        let inCycle = CurrentCycleSamples.trimmed(snapshots, cycle: cycle, now: now)
         let usagePercent = finite(inCycle.last?.usagePercent ?? 0, fallback: 0)
         let percentLeft = remainingPercent(usagePercent)
         let elapsed = max(0, now.timeIntervalSince(cycle.start))
@@ -86,12 +84,18 @@ public enum ForecastEngine {
             now: now,
             reset: cycle.reset
         )
-        let burnReady = !isFlatOrFalling && elapsedHours >= 1 && dailyRate > 0
+        let displayBurn = liveDailyBurn(
+            samples: inCycle,
+            usagePercent: usagePercent,
+            elapsed: elapsed,
+            now: now
+        )
+        let burnReady = !inCycle.isEmpty
         return ForecastFormatting.labeled(
             usagePercent: usagePercent,
             percentLeft: percentLeft,
             safeDailyPacePercent: safePace,
-            dailyBurnPercent: dailyRate,
+            dailyBurnPercent: displayBurn,
             burnReady: burnReady,
             band: band,
             basis: basis,
@@ -146,7 +150,7 @@ public enum ForecastEngine {
     }
 
     /// Under two samples, or a span under one hour, including early-cycle warm-up.
-    private static func samplesAreShort(_ snapshots: [UsageSnapshot]) -> Bool {
+    static func samplesAreShort(_ snapshots: [UsageSnapshot]) -> Bool {
         guard snapshots.count >= 2, let first = snapshots.first, let last = snapshots.last else {
             return true
         }
@@ -224,7 +228,7 @@ public enum ForecastEngine {
         value.isFinite ? value : fallback
     }
 
-    private static func rollingVelocity(_ snapshots: [UsageSnapshot], now: Date) -> Double? {
+    static func rollingVelocity(_ snapshots: [UsageSnapshot], now: Date) -> Double? {
         guard snapshots.count >= 2 else { return nil }
         let windowEnd = now
         let windowStart = windowEnd.addingTimeInterval(-rollingWindowSeconds)

@@ -199,10 +199,9 @@ struct PopoverSettingsSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Picker("Refresh Interval", selection: intervalBinding) {
-                Text("1m").tag(60)
-                Text("2m").tag(120)
-                Text("5m").tag(300)
-                Text("15m").tag(900)
+                ForEach(RefreshInterval.allCases, id: \.rawValue) { interval in
+                    Text(interval.segmentTitle).tag(interval.rawValue)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
