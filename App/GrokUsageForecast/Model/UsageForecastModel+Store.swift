@@ -25,6 +25,12 @@ extension UsageForecastModel {
             preferences.cycleVerified = true
             lastUpdated = snapshot.recordedAt
             persistHistory()
+        } else if let current = cycle, current.reset > date {
+            // A live percent with no new reset must not wipe a cycle that is still open.
+            lastUpdated = snapshot.recordedAt
+            snapshots.append(snapshot)
+            snapshots = snapshots.filter { $0.recordedAt >= current.start }
+            persistSnapshots()
         } else {
             cycle = nil
             preferences.cycleStart = nil
