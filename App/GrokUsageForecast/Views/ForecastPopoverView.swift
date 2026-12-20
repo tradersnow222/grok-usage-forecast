@@ -5,6 +5,7 @@ import GrokUsageForecast
 struct ForecastPopoverView: View {
     @ObservedObject var model: UsageForecastModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showSettings = false
 
     var body: some View {
@@ -21,7 +22,7 @@ struct ForecastPopoverView: View {
         }
         .padding(16)
         .frame(width: 340, alignment: .leading)
-        .background(.regularMaterial)
+        .background(.thickMaterial)
         .animation(.easeInOut(duration: 0.18), value: showSettings)
     }
 
@@ -50,10 +51,14 @@ struct ForecastPopoverView: View {
         let tint = PaceTint.color(for: model.paceBand)
         return Text(PopoverCopy.statusLabel(for: model.paceBand))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(tint)
+            .foregroundStyle(colorScheme == .dark ? Color.primary : tint)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(tint.opacity(0.16), in: Capsule())
+            .background(tint.opacity(0.24), in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(tint.opacity(0.45), lineWidth: 0.5)
+            )
             .accessibilityLabel(PopoverCopy.statusLabel(for: model.paceBand))
     }
 
@@ -64,7 +69,11 @@ struct ForecastPopoverView: View {
             if model.sparkSamples.count >= 2 {
                 SparklineView(
                     samples: model.sparkSamples,
-                    bandColor: PaceTint.color(for: model.paceBand)
+                    bandColor: PaceTint.color(for: model.paceBand),
+                    cycleStart: model.cycle?.start,
+                    cycleReset: model.cycle?.reset,
+                    runOutAt: model.forecast?.runOutAt,
+                    projectedPercentAtReset: model.forecast?.projectedPercentAtReset
                 )
             }
         } else if model.isSignedIn {
@@ -132,7 +141,12 @@ struct ForecastPopoverView: View {
             .accessibilityLabel(ForecastDisplay.percentUsedText(used))
             QuotaProgressBar(
                 used: PopoverCopy.usedFraction(usagePercent: used),
-                color: bandColor
+                color: bandColor,
+                expectedPace: PopoverCopy.expectedPaceFraction(
+                    now: Date(),
+                    start: model.cycle?.start,
+                    reset: model.cycle?.reset
+                )
             )
             if let callout {
                 PaceCallout(headline: callout.headline, detail: callout.detail, tint: bandColor)
@@ -156,7 +170,7 @@ struct ForecastPopoverView: View {
         HStack(spacing: 8) {
             Text(footerText)
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
             Spacer(minLength: 8)
@@ -235,7 +249,12 @@ struct ForecastPopoverView: View {
 
     private var budgetDetail: String? {
         guard let forecast = model.forecast else { return nil }
-        return PopoverCopy.budgetRateLabel(perDay: forecast.safeDailyPacePercent, mode: model.burnRateMode)
+        return PopoverCopy.paceDeltaLabel(
+            burnPerDay: forecast.dailyBurnPercent,
+            safePerDay: forecast.safeDailyPacePercent,
+            burnReady: forecast.burnReady,
+            mode: model.burnRateMode
+        )
     }
 
     private var callout: ForecastCallout? {

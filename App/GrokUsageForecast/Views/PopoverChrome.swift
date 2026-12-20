@@ -23,6 +23,7 @@ enum PaceTint {
 struct QuotaProgressBar: View {
     let used: Double
     let color: Color
+    var expectedPace: Double? = nil
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,14 +32,26 @@ struct QuotaProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Color.primary.opacity(0.12))
+                    .frame(height: 8)
                 if fillWidth > 0 {
                     Capsule()
                         .fill(color)
-                        .frame(width: fillWidth)
+                        .frame(width: fillWidth, height: 8)
+                }
+                if let expectedPace {
+                    let x = width * CGFloat(min(max(expectedPace, 0), 1))
+                    Rectangle()
+                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.5))
+                        .frame(width: 3.5, height: 14)
+                        .position(x: x, y: 7)
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.85))
+                        .frame(width: 1.5, height: 12)
+                        .position(x: x, y: 7)
                 }
             }
         }
-        .frame(height: 8)
+        .frame(height: 14)
         .accessibilityLabel("Percent used")
     }
 }

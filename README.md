@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/app-icon-128.png" alt="Grok Usage Forecast app icon" width="72" />
+
 <h1>Grok Usage Forecast</h1>
 
 <p>A free Mac menu bar app and desktop widget that tracks your weekly Grok limit. It calculates your current rate of usage burn and lets you know when you're most likely to run out, so you never get surprised.</p>
@@ -11,7 +13,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-<img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="420" />
+<img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="400" />
 
 <h3><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.2.1/Grok-Usage-Forecast-1.2.1.dmg">Download for macOS</a></h3>
 

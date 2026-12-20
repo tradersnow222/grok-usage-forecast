@@ -61,7 +61,7 @@ public enum PopoverCopy {
     public static let chartTitle = "WEEKLY USAGE"
 
     /// Chart card subtitle. One line of context for the plot.
-    public static let chartSubtitle = "Cumulative % used"
+    public static let chartSubtitle = "Actual · Forecast"
 
     /// `Dec 17 - Dec 24`. Uses a hyphen, matching the usage page window.
     public static func windowRange(start: Date, reset: Date) -> String {
@@ -113,6 +113,37 @@ public enum PopoverCopy {
         let hourly = mode == .perHour
         let value = perDay.isFinite ? perDay : 0
         return "\(paceRate(hourly ? value / 24 : value, hourly: hourly)) budget"
+    }
+
+    /// Burn versus the safe pace. Nil while the burn rate is still settling.
+    /// `On pace` within half a unit of the active mode. Otherwise `+4%/day over pace`
+    /// or `-3%/day under pace`, using the same rate precision as the burn value.
+    public static func paceDeltaLabel(
+        burnPerDay: Double,
+        safePerDay: Double,
+        burnReady: Bool,
+        mode: BurnRateDisplayMode
+    ) -> String? {
+        guard burnReady, burnPerDay.isFinite, safePerDay.isFinite else { return nil }
+        let hourly = mode == .perHour
+        let delta = hourly ? (burnPerDay - safePerDay) / 24 : (burnPerDay - safePerDay)
+        if abs(delta) < 0.5 { return "On pace" }
+        let unit = hourly ? "/hr" : "/day"
+        let number = paceDeltaNumber(abs(delta))
+        if delta > 0 {
+            return "+\(number)%\(unit) over pace"
+        }
+        return "-\(number)%\(unit) under pace"
+    }
+
+    /// Whole number when the delta is within 0.05 of an integer, matching `+4%/day`.
+    /// Otherwise the same one-decimal or whole-number precision as the burn rate.
+    private static func paceDeltaNumber(_ value: Double) -> String {
+        let rounded = value.rounded()
+        if abs(value - rounded) < 0.05 {
+            return String(Int(rounded))
+        }
+        return ForecastDisplay.rateNumber(value)
     }
 
     static func paceRate(_ value: Double, hourly: Bool) -> String {
@@ -205,6 +236,17 @@ public enum PopoverCopy {
         guard total > 0 else { return 0 }
         let remaining = reset.timeIntervalSince(now)
         return min(1, max(0, remaining / total))
+    }
+
+    /// Elapsed share of the cycle for the progress-bar tick, clamped to 0.02...0.98.
+    /// Nil when the window is missing or not forward in time.
+    public static func expectedPaceFraction(now: Date, start: Date?, reset: Date?) -> Double? {
+        guard let start, let reset else { return nil }
+        let total = reset.timeIntervalSince(start)
+        guard total > 0, total.isFinite else { return nil }
+        let elapsed = now.timeIntervalSince(start) / total
+        guard elapsed.isFinite else { return nil }
+        return min(0.98, max(0.02, elapsed))
     }
 
     /// Main-view warning only when the user would otherwise be stuck.
