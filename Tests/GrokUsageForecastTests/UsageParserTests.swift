@@ -86,7 +86,7 @@ final class UsageParserTests: XCTestCase {
     }
 
     func testBillingDatesAsISOAndEpoch() throws {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
         let json = """
         {
           "planUsage": { "includedSpend": 386, "limit": 2000 },

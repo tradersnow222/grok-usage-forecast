@@ -26,6 +26,7 @@ public struct CycleWindow: Codable, Equatable, Sendable {
     /// Missing dates stay nil. A reset further than 31 days stays nil.
     /// This does not invent a UTC calendar month end.
     public static func resolve(start: Date?, reset: Date?, now: Date) -> CycleWindow? {
+        if let reset, reset <= now { return nil }
         if let start, let reset, reset > start {
             let span = reset.timeIntervalSince(start)
             let untilReset = reset.timeIntervalSince(now)

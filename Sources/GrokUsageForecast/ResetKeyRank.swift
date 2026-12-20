@@ -4,12 +4,18 @@ import Foundation
 enum ResetKeyRank {
     private static let cycleStartKeys: Set<String> = [
         "billingcyclestart", "cyclestart", "periodstart", "startofmonth",
-        "billingperiodstart", "weekstart"
+        "billingperiodstart", "weekstart", "currentperiodstart"
     ]
 
     /// `nil` when the key is not a cycle start. `true` when that start belongs to the weekly window.
     static func startIsWeekly(key: String, parent: String?) -> Bool? {
-        if key == "weekstart" || (key == "start" && parentIsWeeklyUsageOrQuota(parent)) {
+        if key == "weekstart" || key == "currentperiodstart" {
+            return true
+        }
+        if key == "periodstart" || key == "start", parentIsWeeklyPool(parent) {
+            return true
+        }
+        if key == "start", parentIsWeeklyUsageOrQuota(parent) {
             return true
         }
         if cycleStartKeys.contains(key) {
@@ -22,7 +28,7 @@ enum ResetKeyRank {
     }
 
     static func rank(key: String, parent: String?, date: Date, now: Date) -> ResetRank? {
-        if key == "weeklyresetat" || key == "usageresetat" {
+        if key == "weeklyresetat" || key == "usageresetat" || key == "nextresettimestamputc" {
             return .weekly
         }
         if isMonthlyBillingKey(key) {
@@ -84,7 +90,14 @@ enum ResetKeyRank {
     private static func parentIsWeeklyUsageOrQuota(_ parent: String?) -> Bool {
         guard let parent else { return false }
         let key = normalize(parent)
+        if key.contains("monthly") { return false }
         return key.contains("weekly") || key.contains("usage") || key.contains("quota")
+    }
+
+    /// `weeklyIncludedUsage.periodStart` is the live weekly window. `monthlyUsage` stays monthly.
+    private static func parentIsWeeklyPool(_ parent: String?) -> Bool {
+        guard let parent else { return false }
+        return normalize(parent).contains("weekly")
     }
 
     private static func parentIndicatesCycle(_ parent: String?) -> Bool {

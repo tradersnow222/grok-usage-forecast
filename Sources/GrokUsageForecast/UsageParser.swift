@@ -54,10 +54,17 @@ public enum UsageParser {
             }
         }
 
-        /// A lower rank never overwrites a higher one. Same rank keeps the first date.
-        mutating func considerReset(_ date: Date, rank: ResetRank) {
+        /// A lower rank never overwrites a higher one. Same rank keeps the first date,
+        /// unless that date has already passed and the new date is still ahead.
+        mutating func considerReset(_ date: Date, rank: ResetRank, now: Date) {
             sawUsageContext = true
-            if let resetChoice, rank <= resetChoice.rank { return }
+            if let resetChoice {
+                if rank < resetChoice.rank { return }
+                if rank == resetChoice.rank {
+                    let replacePast = resetChoice.date <= now && date > now
+                    if !replacePast { return }
+                }
+            }
             resetChoice = ResetChoice(date: date, rank: rank)
         }
 
@@ -90,19 +97,19 @@ public enum UsageParser {
     ]
     private static let cycleStartKeys: Set<String> = [
         "billingcyclestart", "cyclestart", "periodstart", "startofmonth",
-        "billingperiodstart", "weekstart"
+        "billingperiodstart", "weekstart", "currentperiodstart"
     ]
     private static let cycleResetKeys: Set<String> = [
         "billingcycleend", "cycleend", "cyclereset", "periodend", "resetat",
         "resetsat", "nextreset", "resetdate", "billingperiodend", "windowend",
-        "weeklyresetat", "usageresetat"
+        "weeklyresetat", "usageresetat", "nextresettimestamputc"
     ]
     private static let usedKeys: Set<String> = [
         "used", "numrequests", "numrequeststotal", "totalused",
-        "totalspend", "spend", "spendcents", "amountused"
+        "totalspend", "spend", "spendcents", "amountused", "usedcents"
     ]
     private static let limitKeys: Set<String> = [
-        "limit", "maxrequestusage", "maxusage", "limitcents",
+        "limit", "maxrequestusage", "maxusage", "limitcents", "budgetcents",
         "includedlimit", "usagelimit", "planlimit", "hardlimit", "maxspend"
     ]
 
@@ -117,6 +124,7 @@ public enum UsageParser {
         var used: Double?
         var limit: Double?
         var sawIncludedSpend = false
+        var sawCentsLimit = false
         let context = contextScore(parent)
         for (rawKey, child) in object {
             let key = normalize(rawKey)
@@ -131,10 +139,10 @@ public enum UsageParser {
             } else if key == "resetsinseconds" || key == "secondsuntilreset",
                       let seconds = finiteNumber(child), seconds > 0 {
                 let rank: ResetRank = seconds <= CycleWindow.weeklyCutoff ? .weekly : .monthly
-                partial.considerReset(now.addingTimeInterval(seconds), rank: rank)
+                partial.considerReset(now.addingTimeInterval(seconds), rank: rank, now: now)
             } else if let date = date(from: child),
                       let rank = ResetKeyRank.rank(key: key, parent: parent, date: date, now: now) {
-                partial.considerReset(date, rank: rank)
+                partial.considerReset(date, rank: rank, now: now)
             } else if key == "includedspend" {
                 // Included spend is the plan allowance. totalSpend also counts bonus credits.
                 if let number = finiteNumber(child) {
@@ -147,6 +155,7 @@ public enum UsageParser {
                 }
             } else if limitKeys.contains(key) {
                 limit = finiteNumber(child)
+                sawCentsLimit = sawCentsLimit || key == "budgetcents" || key == "limitcents"
             }
             if indicatesUsage(key) {
                 partial.sawUsageContext = true
@@ -160,6 +169,10 @@ public enum UsageParser {
             let normalized = normalize(key)
             return indicatesUsage(normalized) || percentKeys.contains(normalized)
                 || cycleStartKeys.contains(normalized) || cycleResetKeys.contains(normalized)
+        }
+        // proto3 JSON omits a zero usedCents. A cents budget with no used amount is 0%.
+        if used == nil, sawCentsLimit {
+            used = 0
         }
         if let used, let limit, limit > 0, (context > 0 || objectContext || legacyPair) {
             partial.consider(percent: used / limit * 100, score: 40 + context)
