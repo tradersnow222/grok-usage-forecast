@@ -20,6 +20,7 @@
 		B3000000000000000000000B /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000B /* SparklineView.swift */; };
 		B30000000000000000000015 /* PopoverChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000015 /* PopoverChrome.swift */; };
 		B30000000000000000000016 /* SystemLoginItemService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000016 /* SystemLoginItemService.swift */; };
+		B30000000000000000000017 /* PopoverSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000017 /* PopoverSettingsSection.swift */; };
 		B3000000000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000C /* Assets.xcassets */; };
 		B30000000000000000000010 /* OAuthPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* OAuthPopup.swift */; };
 		B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000013 /* UsageForecastModel+Store.swift */; };
@@ -54,6 +55,7 @@
 		B2000000000000000000000B /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
 		B20000000000000000000015 /* PopoverChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverChrome.swift; sourceTree = "<group>"; };
 		B20000000000000000000016 /* SystemLoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemLoginItemService.swift; sourceTree = "<group>"; };
+		B20000000000000000000017 /* PopoverSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverSettingsSection.swift; sourceTree = "<group>"; };
 		B20000000000000000000010 /* OAuthPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthPopup.swift; sourceTree = "<group>"; };
 		B20000000000000000000013 /* UsageForecastModel+Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UsageForecastModel+Store.swift"; sourceTree = "<group>"; };
 		C1000000000000000000000A /* GrokUsageForecastWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GrokUsageForecastWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -198,6 +200,7 @@
 				B2000000000000000000000A /* ForecastPopoverView.swift */,
 				B20000000000000000000009 /* MenuBarLabel.swift */,
 				B20000000000000000000015 /* PopoverChrome.swift */,
+				B20000000000000000000017 /* PopoverSettingsSection.swift */,
 				B2000000000000000000000B /* SparklineView.swift */,
 				D20000000000000000000002 /* UpdateControls.swift */,
 			);
@@ -346,6 +349,7 @@
 				B3000000000000000000000A /* ForecastPopoverView.swift in Sources */,
 				B3000000000000000000000B /* SparklineView.swift in Sources */,
 				B30000000000000000000015 /* PopoverChrome.swift in Sources */,
+				B30000000000000000000017 /* PopoverSettingsSection.swift in Sources */,
 				B30000000000000000000010 /* OAuthPopup.swift in Sources */,
 				B30000000000000000000013 /* UsageForecastModel+Store.swift in Sources */,
 				B30000000000000000000014 /* DashboardSession+Poll.swift in Sources */,
