@@ -41,6 +41,10 @@ final class MenuBarCopyTests: XCTestCase {
             label(usage: 100, burn: 0, ready: false, mode: .perDay, band: .likelyToRunOut, runOut: nil, now: friday),
             "100% used · Out"
         )
+        XCTAssertEqual(
+            label(usage: 99.6, burn: 0, ready: false, mode: .perDay, band: .onTrack, runOut: nil, now: friday),
+            "100% used · On track"
+        )
         XCTAssertEqual(ForecastDisplay.compactMenuLabel(28), "28%")
         XCTAssertEqual(ForecastDisplay.percentUsedText(28), "28% used")
         XCTAssertEqual(ForecastDisplay.percentUsedText(28.24), "28.2% used")
@@ -48,8 +52,8 @@ final class MenuBarCopyTests: XCTestCase {
         XCTAssertEqual(ForecastDisplay.runOutPhrase(friday.addingTimeInterval(3 * 3_600), now: friday), "Runs out today")
         XCTAssertEqual(ForecastDisplay.runOutPhrase(friday.addingTimeInterval(20 * 3_600), now: friday), "Runs out tomorrow")
         let plain = label(usage: 28, burn: 0, ready: false, mode: .perDay, band: .onTrack, runOut: nil, now: friday)
-        XCTAssertFalse(plain.contains("—"))
-        XCTAssertFalse(plain.contains("–"))
+        XCTAssertFalse(plain.contains("\u{2014}"))
+        XCTAssertFalse(plain.contains("\u{2013}"))
         XCTAssertFalse(plain.contains("Safe"))
         XCTAssertEqual(BurnRateDisplayMode.allCases.map(\.segmentTitle), ["/day", "/hr", "Run-out"])
     }

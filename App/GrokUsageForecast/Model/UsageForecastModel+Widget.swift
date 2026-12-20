@@ -7,14 +7,11 @@ import WidgetKit
 extension UsageForecastModel {
     var usagePercentValue: Double? {
         guard isSignedIn else { return nil }
-        if let forecast {
-            return forecast.usagePercent
-        }
-        return latestUsagePercent
-    }
-
-    var latestUsagePercent: Double? {
-        snapshots.max(by: { $0.recordedAt < $1.recordedAt })?.usagePercent
+        return ForecastDisplay.visibleUsagePercent(
+            forecastPercent: forecast?.usagePercent,
+            cycle: cycle,
+            now: Date()
+        )
     }
 
     /// Countdown when the cycle is known. Unknown cycles stay on the syncing copy.
@@ -25,10 +22,14 @@ extension UsageForecastModel {
         return text
     }
 
-    /// One writer. Publishes engine outputs. A nil cycle keeps percent left and drops the countdown.
+    /// One writer. Publishes engine outputs. A missing current-cycle forecast stays on Syncing.
     func publishWidgetSnapshot(now: Date) {
         let known = cycle != nil && forecast != nil
-        let usage = forecast?.usagePercent ?? (cycle == nil ? latestUsagePercent : nil)
+        let usage = ForecastDisplay.visibleUsagePercent(
+            forecastPercent: forecast?.usagePercent,
+            cycle: cycle,
+            now: now
+        )
         let snapshot = WidgetForecastSnapshot.assembled(
             isSignedIn: isSignedIn,
             usagePercent: usage,

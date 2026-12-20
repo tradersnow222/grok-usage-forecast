@@ -70,7 +70,7 @@ public enum PopoverCopy {
 
     /// `Runs out Mon 10 PM` when usage ends before reset, otherwise `On track`.
     public static func forecastHeadline(runOutAt: Date?, band: PaceBand, percentLeft: Double) -> String {
-        if ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+        if percentLeft.isFinite, percentLeft <= 0 {
             return "Out"
         }
         if let runOutAt {
@@ -116,9 +116,9 @@ public enum PopoverCopy {
     }
 
     /// Burn versus the safe pace. Nil while the burn rate is still settling.
-    /// `On pace` within half a unit of the active mode. Over pace uses the same
-    /// safe budget number as the banner, for example `Try reducing to 13% per day`.
-    /// Under pace stays `-3%/day under pace`, using the same rate precision as the burn value.
+    /// `On pace` within half a percent per day, including `/hr` mode, so both units
+    /// agree. Over pace uses the same safe budget number as the banner, for example
+    /// `Try reducing to 13% per day`. Under pace stays `-3%/day under pace`.
     public static func paceDeltaLabel(
         burnPerDay: Double,
         safePerDay: Double,
@@ -127,13 +127,14 @@ public enum PopoverCopy {
     ) -> String? {
         guard burnReady, burnPerDay.isFinite, safePerDay.isFinite else { return nil }
         let hourly = mode == .perHour
-        let delta = hourly ? (burnPerDay - safePerDay) / 24 : (burnPerDay - safePerDay)
-        if abs(delta) < 0.5 { return "On pace" }
-        if delta > 0 {
+        let dailyDelta = burnPerDay - safePerDay
+        if abs(dailyDelta) < 0.5 { return "On pace" }
+        if dailyDelta > 0 {
             let budget = hourly ? safePerDay / 24 : safePerDay
             let unit = hourly ? "per hour" : "per day"
             return "Try reducing to \(ForecastDisplay.rateNumber(budget))% \(unit)"
         }
+        let delta = hourly ? dailyDelta / 24 : dailyDelta
         let unit = hourly ? "/hr" : "/day"
         let number = paceDeltaNumber(abs(delta))
         return "-\(number)%\(unit) under pace"
@@ -179,7 +180,7 @@ public enum PopoverCopy {
         percentLeft: Double = 100,
         reset: Date? = nil
     ) -> String {
-        if percentLeft.isFinite, ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+        if percentLeft.isFinite, percentLeft <= 0 {
             return "Weekly limit reached"
         }
         if let runOutAt {

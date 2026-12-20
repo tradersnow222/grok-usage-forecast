@@ -34,7 +34,21 @@ public enum ForecastDisplay {
         if days <= 1 {
             return remaining
         }
-        return remaining / days
+        let pace = remaining / days
+        return pace.isFinite && pace > 0 ? pace : 0
+    }
+
+    /// Hero, menu bar, and widget reading for the current cycle.
+    /// Nil when the reset window has rolled over or the new cycle has no forecast yet,
+    /// so last cycle's final percent cannot appear under a Syncing pill.
+    public static func visibleUsagePercent(
+        forecastPercent: Double?,
+        cycle: CycleWindow?,
+        now: Date
+    ) -> Double? {
+        guard let cycle, cycle.reset > now else { return nil }
+        guard let forecastPercent, forecastPercent.isFinite else { return nil }
+        return forecastPercent
     }
 
     public static func percentString(_ value: Double) -> String {

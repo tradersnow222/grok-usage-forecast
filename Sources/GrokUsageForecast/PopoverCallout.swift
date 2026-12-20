@@ -37,7 +37,8 @@ extension PopoverCopy {
         )
     }
 
-    /// `remainingPercent / remainingDays`, or hours when the unit is `/hr`.
+    /// Safe pace from `ForecastDisplay.safeDailyPacePercent`, or hours when the unit is `/hr`.
+    /// Under one day left, the daily pace stays the remaining percent so it cannot explode.
     /// Nil when the reset is missing, no time remains, or the inputs are not finite.
     public static func allowanceRate(
         remainingPercent: Double,
@@ -47,10 +48,14 @@ extension PopoverCopy {
     ) -> Double? {
         guard let reset, remainingPercent.isFinite, remainingPercent > 0 else { return nil }
         let seconds = reset.timeIntervalSince(now)
-        let span = mode == .perHour ? seconds / 3_600 : seconds / 86_400
-        guard span > 0, span.isFinite else { return nil }
-        let rate = remainingPercent / span
-        guard rate.isFinite else { return nil }
+        guard seconds > 0, seconds.isFinite else { return nil }
+        let daily = ForecastDisplay.safeDailyPacePercent(
+            percentLeft: remainingPercent,
+            now: now,
+            reset: reset
+        )
+        let rate = mode == .perHour ? daily / 24 : daily
+        guard rate.isFinite, rate > 0 else { return nil }
         return rate
     }
 
@@ -62,7 +67,7 @@ extension PopoverCopy {
         now: Date,
         mode: BurnRateDisplayMode
     ) -> String? {
-        if percentLeft.isFinite, ForecastDisplay.wholeNumber(percentLeft) <= 0 {
+        if percentLeft.isFinite, percentLeft <= 0 {
             return limitReachedDetail(reset: reset, now: now)
         }
         guard let rate = allowanceRate(
