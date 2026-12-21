@@ -13,7 +13,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-<img src="docs/popover.png" alt="Grok Usage Forecast macOS menu bar popover" width="400" />
+<img src="docs/popover.png" alt="Grok Usage Forecast live macOS menu bar widget popover" width="400" />
 
 <h3><a href="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.5/Grok-Usage-Forecast-1.3.5.dmg">Download for macOS</a></h3>
 
