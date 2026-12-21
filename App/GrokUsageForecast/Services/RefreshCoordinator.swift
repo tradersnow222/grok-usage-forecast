@@ -85,12 +85,6 @@ final class RefreshCoordinator: NSObject {
         armTimer()
     }
 
-    func replaceInterval(_ interval: RefreshInterval) {
-        machine = RefreshMachine(now: Date(), interval: interval, unit: Self.jitterUnit())
-        publishPhase()
-        armTimer()
-    }
-
     func stop() {
         timer?.invalidate()
         timer = nil

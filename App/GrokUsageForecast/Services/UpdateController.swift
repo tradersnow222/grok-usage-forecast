@@ -13,6 +13,9 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
 
     private var updaterController: SPUStandardUpdaterController!
     private var cancellables: Set<AnyCancellable> = []
+    private var backgroundCheckTimer: Timer?
+    private var backgroundCheckInFlight = false
+    private var lastBackgroundCheckAttempt: Date?
 
     var supportsGentleScheduledUpdateReminders: Bool { true }
 
@@ -32,6 +35,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
             configureFrequentChecks()
             refreshPublishedState()
             checkForUpdatesInBackgroundOnLaunch()
+            syncBackgroundCheckTimer()
         } else {
             updaterController.updater.automaticallyChecksForUpdates = false
             updaterController.updater.automaticallyDownloadsUpdates = false
@@ -48,16 +52,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     func checkForUpdatesOnPopoverOpen() {
-        guard isUpdaterEnabled else { return }
-        let updater = updaterController.updater
-        let due = UpdateCheckCadence.isBackgroundCheckDue(
-            lastCheckDate: updater.lastUpdateCheckDate,
-            now: Date(),
-            interval: UpdateCheckCadence.hourlyInterval,
-            isEnabled: updater.automaticallyChecksForUpdates
-        )
-        guard due else { return }
-        updater.checkForUpdatesInBackground()
+        checkForUpdatesInBackgroundIfEligible()
     }
 
     func setAutomaticallyInstallsUpdates(_ enabled: Bool) {
@@ -70,6 +65,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         }
         updaterController.updater.automaticallyDownloadsUpdates = enabled
         automaticallyInstallsUpdates = enabled
+        syncBackgroundCheckTimer()
     }
 
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
@@ -85,6 +81,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
         error: Error?
     ) {
+        backgroundCheckInFlight = false
         guard let error else { return }
         let nsError = error as NSError
         if nsError.domain == SUSparkleErrorDomain, nsError.code == Int(SUError.noUpdateError.rawValue) {
@@ -109,13 +106,50 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     private func configureFrequentChecks() {
-        // Apply 1 hour even when a prior install stored Sparkle's 24 hour default in UserDefaults.
-        updaterController.updater.updateCheckInterval = UpdateCheckCadence.hourlyInterval
+        // Sparkle 2 clamps scheduled checks to 1 hour. Persist 15 minutes so intent matches Info.plist.
+        updaterController.updater.updateCheckInterval = UpdateCheckCadence.fifteenMinuteInterval
     }
 
     private func checkForUpdatesInBackgroundOnLaunch() {
+        checkForUpdatesInBackgroundIfEligible()
+    }
+
+    private func checkForUpdatesInBackgroundIfEligible() {
+        guard isUpdaterEnabled else { return }
+        let updater = updaterController.updater
+        let lastCheck = UpdateCheckCadence.latestCheckDate(
+            updater.lastUpdateCheckDate,
+            lastBackgroundCheckAttempt
+        )
+        let shouldStart = UpdateCheckCadence.shouldStartBackgroundCheck(
+            automaticallyChecksForUpdates: updater.automaticallyChecksForUpdates,
+            canCheckForUpdates: updater.canCheckForUpdates,
+            sessionInProgress: updater.sessionInProgress,
+            checkInFlight: backgroundCheckInFlight,
+            lastCheckDate: lastCheck,
+            now: Date()
+        )
+        guard shouldStart else { return }
+        backgroundCheckInFlight = true
+        lastBackgroundCheckAttempt = Date()
+        updater.checkForUpdatesInBackground()
+    }
+
+    private func syncBackgroundCheckTimer() {
+        backgroundCheckTimer?.invalidate()
+        backgroundCheckTimer = nil
+        guard isUpdaterEnabled else { return }
         guard updaterController.updater.automaticallyChecksForUpdates else { return }
-        updaterController.updater.checkForUpdatesInBackground()
+        let timer = Timer(
+            timeInterval: UpdateCheckCadence.fifteenMinuteInterval,
+            repeats: true
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.checkForUpdatesInBackgroundIfEligible()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        backgroundCheckTimer = timer
     }
 
     private func bindUpdaterState() {
@@ -130,6 +164,13 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
             .receive(on: RunLoop.main)
             .sink { [weak self] value in
                 self?.automaticallyInstallsUpdates = value
+            }
+            .store(in: &cancellables)
+
+        updaterController.updater.publisher(for: \.automaticallyChecksForUpdates)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncBackgroundCheckTimer()
             }
             .store(in: &cancellables)
     }

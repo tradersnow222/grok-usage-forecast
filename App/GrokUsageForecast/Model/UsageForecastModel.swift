@@ -11,7 +11,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     @Published internal(set) var isBackingOff = false
     @Published internal(set) var lastUpdated: Date?
     @Published internal(set) var sparkSamples: [SparkSample] = []
-    @Published private(set) var intervalRaw: Int
     @Published private(set) var prefersCompact: Bool
     @Published private(set) var burnRateMode: BurnRateDisplayMode
     @Published private(set) var diagnostic = UsageLoadDiagnostic()
@@ -32,7 +31,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     init() {
         let preferences = AppPreferences()
         self.preferences = preferences
-        intervalRaw = preferences.intervalRaw
         prefersCompact = preferences.prefersCompact
         burnRateMode = preferences.burnRateMode
         isSignedIn = preferences.isSignedIn
@@ -41,9 +39,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             withIntermediateDirectories: true
         )
         store = SnapshotStore(directoryURL: SupportDirectory.url)
-        let interval = RefreshInterval(rawValue: preferences.intervalRaw)
-            ?? RefreshInterval.default
-        coordinator = RefreshCoordinator(interval: interval)
+        coordinator = RefreshCoordinator(interval: .default)
         session = DashboardSession()
         wireServices()
     }
@@ -130,15 +126,6 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         guard acceptsDashboard, isSignedIn else { return }
         coordinator.prepareManualRefresh()
         beginLoad(manual: true)
-    }
-
-    func setIntervalRaw(_ raw: Int) {
-        guard let interval = RefreshInterval(rawValue: raw) else {
-            return
-        }
-        intervalRaw = raw
-        preferences.intervalRaw = raw
-        coordinator.replaceInterval(interval)
     }
 
     func setPrefersCompact(_ value: Bool) {

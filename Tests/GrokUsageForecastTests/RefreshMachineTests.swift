@@ -17,16 +17,16 @@ final class RefreshMachineTests: XCTestCase {
 
     func testServerErrorBackoffCapsAtFifteenMinutes() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var limited = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var limited = RefreshMachine(now: now, interval: .default, unit: 0.5)
         limited.recordRateLimited(at: now, unit: 0)
         guard case .backingOff(let limitedUntil, let limitedAttempt) = limited.phase else {
             return XCTFail("429 enters backoff")
         }
         XCTAssertEqual(limitedAttempt, 1)
-        XCTAssertEqual(limitedUntil.timeIntervalSince(now), 300 * 0.85, accuracy: 0.001)
+        XCTAssertEqual(limitedUntil.timeIntervalSince(now), 30 * 0.85, accuracy: 0.001)
         XCTAssertLessThanOrEqual(limitedUntil.timeIntervalSince(now), RefreshMachine.backoffCap)
 
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         for _ in 0..<6 {
             machine.recordServerError(at: now, unit: 0.5)
         }
@@ -40,17 +40,17 @@ final class RefreshMachineTests: XCTestCase {
 
     func testOtherFailureUsesRegularSchedule() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         machine.recordFailure(at: now, unit: 0.5)
         guard case .scheduled(let when) = machine.phase else {
             return XCTFail("other failures stay on the regular schedule")
         }
-        XCTAssertEqual(when.timeIntervalSince(now), 300, accuracy: 0.001)
+        XCTAssertEqual(when.timeIntervalSince(now), 30, accuracy: 0.001)
     }
 
     func testSleepPausesUntilSingleWakeRefresh() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         machine.recordSleep()
         XCTAssertEqual(machine.phase, .pausedSleep)
         machine.recordWake(at: now, unit: 0)
@@ -62,7 +62,7 @@ final class RefreshMachineTests: XCTestCase {
 
     func testLockPausesUntilSingleUnlockRefresh() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         machine.recordScreenLock()
         XCTAssertEqual(machine.phase, .pausedLocked)
         machine.recordScreenUnlock(at: now, unit: 0)
@@ -74,7 +74,7 @@ final class RefreshMachineTests: XCTestCase {
 
     func testManualRefreshClearsBackoff() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         machine.recordRateLimited(at: now, unit: 0.5)
         guard case .backingOff = machine.phase else {
             return XCTFail("429 enters backoff")
@@ -88,7 +88,7 @@ final class RefreshMachineTests: XCTestCase {
 
     func testNotModifiedIsSuccessWithoutClearingValidators() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var machine = RefreshMachine(now: now, interval: .fiveMinutes, unit: 0.5)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
         machine.recordSuccess(
             at: now,
             unit: 0.5,
@@ -102,6 +102,6 @@ final class RefreshMachineTests: XCTestCase {
         guard case .scheduled(let when) = machine.phase else {
             return XCTFail("304 schedules the next refresh")
         }
-        XCTAssertEqual(when.timeIntervalSince(now), 300 * 0.85, accuracy: 0.001)
+        XCTAssertEqual(when.timeIntervalSince(now), 30 * 0.85, accuracy: 0.001)
     }
 }

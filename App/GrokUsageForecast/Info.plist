@@ -31,7 +31,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUScheduledCheckInterval</key>
-	<integer>3600</integer>
+	<integer>900</integer>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/tradersnow222/grok-usage-forecast/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>

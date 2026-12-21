@@ -33,7 +33,6 @@ struct PopoverSettingsSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Divider()
             settingsHeader
-            intervalPicker
             burnPicker
             Toggle("Compact menu bar", isOn: compactBinding)
                 .font(.body)
@@ -85,22 +84,6 @@ struct PopoverSettingsSection: View {
         .accessibilityHint(PopoverSettingsChrome.collapseAccessibilityHint)
     }
 
-    private var intervalPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Refresh Interval")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Picker("Refresh Interval", selection: intervalBinding) {
-                ForEach(RefreshInterval.allCases, id: \.rawValue) { interval in
-                    Text(interval.segmentTitle).tag(interval.rawValue)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel("Refresh interval")
-        }
-    }
-
     private var burnPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Burn Rate")
@@ -131,13 +114,6 @@ struct PopoverSettingsSection: View {
             .padding(.top, 4)
         }
         .font(.caption)
-    }
-
-    private var intervalBinding: Binding<Int> {
-        Binding(
-            get: { model.intervalRaw },
-            set: { model.setIntervalRaw($0) }
-        )
     }
 
     private var burnBinding: Binding<BurnRateDisplayMode> {
