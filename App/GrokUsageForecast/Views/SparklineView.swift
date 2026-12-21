@@ -102,6 +102,7 @@ struct SparklineView: View {
                     cycleReset: cycleReset,
                     burnRateMode: burnRateMode,
                     projection: projection,
+                    now: liveSample?.recordedAt ?? Date(),
                     hoverDate: $hoverDate
                 )
             }
@@ -180,16 +181,24 @@ struct SparklineView: View {
 
     @ChartContentBuilder
     private var hoverMarks: some ChartContent {
-        if let selected {
-            RuleMark(x: .value("When", selected.recordedAt))
+        if let reading = scrubReading {
+            RuleMark(x: .value("When", reading.date))
                 .foregroundStyle(bandColor.opacity(0.55))
                 .lineStyle(StrokeStyle(lineWidth: 1))
+            if reading.kind == .projected {
+                PointMark(
+                    x: .value("When", reading.date),
+                    y: .value("Usage", reading.safeLimitPercent)
+                )
+                .foregroundStyle(Color.secondary.opacity(0.55))
+                .symbolSize(28)
+            }
             PointMark(
-                x: .value("When", selected.recordedAt),
-                y: .value("Usage", selected.percent)
+                x: .value("When", reading.date),
+                y: .value("Usage", reading.percent)
             )
-            .foregroundStyle(bandColor)
-            .symbolSize(48)
+            .foregroundStyle(reading.kind == .projected ? bandColor.opacity(0.8) : bandColor)
+            .symbolSize(reading.kind == .projected ? 36 : 48)
         }
     }
 
@@ -213,11 +222,16 @@ struct SparklineView: View {
         return projection?.end.date
     }
 
-    private var selected: SparkSample? {
-        guard let hoverDate else { return nil }
-        return samples.min {
-            abs($0.recordedAt.timeIntervalSince(hoverDate)) < abs($1.recordedAt.timeIntervalSince(hoverDate))
-        }
+    private var scrubReading: SparklineScrubReading? {
+        guard let hoverDate, let cycleStart, let cycleReset else { return nil }
+        return SparklineScrub.reading(
+            at: hoverDate,
+            now: liveSample?.recordedAt ?? Date(),
+            samples: samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) },
+            projection: projection,
+            cycleStart: cycleStart,
+            cycleReset: cycleReset
+        )
     }
 
     private var accessibilityText: String {
