@@ -180,8 +180,16 @@ struct SparklineChartOverlay: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .background(cardBackground, in: Capsule())
-            .background(tint.opacity(0.22), in: Capsule())
+            .background {
+                Capsule()
+                    .fill(cardBackground)
+                    .overlay {
+                        Capsule().fill(tint.opacity(0.16))
+                    }
+                    .overlay {
+                        Capsule().strokeBorder(tint.opacity(0.45), lineWidth: 0.5)
+                    }
+            }
     }
 
     private var plotRect: CGRect? {

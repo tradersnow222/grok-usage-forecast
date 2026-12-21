@@ -89,6 +89,32 @@ final class SparklineChartPlacementTests: XCTestCase {
         XCTAssertTrue(label.isHidden)
     }
 
+    func testTuesdayNearResetHidesWhenInsideResetLabelClearance() {
+        let plotWidth = 280.0
+        let distanceFromRight = 59.0
+        let runOutT = (plotWidth - distanceFromRight) / plotWidth
+        XCTAssertLessThan(distanceFromRight, SparklineChartLayout.resetLabelGap)
+        XCTAssertGreaterThanOrEqual(SparklineChartLayout.resetLabelGap, 82)
+        let label = SparklineChartLayout.runOutAxisLabel(
+            weekday: "Tue",
+            runOutT: runOutT,
+            todayT: 0.40,
+            plotWidth: plotWidth
+        )
+        XCTAssertTrue(label.isHidden)
+        XCTAssertEqual(label.weekday, "Tue")
+    }
+
+    func testRunOutWeekdayHidesWhenCrowdedByStartDate() {
+        let label = SparklineChartLayout.runOutAxisLabel(
+            weekday: "Thu",
+            runOutT: 0.08,
+            todayT: 0.40,
+            plotWidth: 280
+        )
+        XCTAssertTrue(label.isHidden)
+    }
+
     func testRunOutWeekdayHidesWhenTodayAndResetCrowdIt() {
         let label = SparklineChartLayout.runOutAxisLabel(
             weekday: "Thu",

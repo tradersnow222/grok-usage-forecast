@@ -41,8 +41,11 @@ public enum SparklineChartLayout {
     public static let usedLegend = "Used"
     public static let projectedLegend = "Projected"
     public static let todayLabel = "Today"
-    public static let axisCollisionGap = 28.0
-    public static let resetLabelGap = 52.0
+    public static let axisCollisionGap = 36.0
+    /// `Resets Dec 24` is about 65pt, plus half of `Tue` and padding.
+    public static let resetLabelGap = 82.0
+    /// Left start date plus half the run-out weekday and padding.
+    public static let startLabelGap = 52.0
 
     /// Active cycle length in days. Missing, reversed, or non-finite windows use 7 days.
     public static func cycleDays(start: Date?, reset: Date?) -> Double {
@@ -192,7 +195,7 @@ public enum SparklineChartLayout {
         let runOutX = min(1, max(0, runOutT)) * width
         let todayX = min(1, max(0, todayT)) * width
         let resetX = width
-        if resetX - runOutX < resetLabelGap {
+        if resetX - runOutX < resetLabelGap || runOutX < startLabelGap {
             return SparklineRunOutAxisLabel(weekday: weekday, t: min(1, max(0, runOutT)), xShift: 0, isHidden: true)
         }
         var shift = 0.0
@@ -200,9 +203,10 @@ public enum SparklineChartLayout {
             shift = runOutX >= todayX ? axisCollisionGap : -axisCollisionGap
         }
         let finalX = runOutX + shift
-        let hitsToday = abs(finalX - todayX) < axisCollisionGap * 0.7
+        let hitsToday = abs(finalX - todayX) < axisCollisionGap
         let hitsReset = resetX - finalX < resetLabelGap
-        let hidden = hitsToday || hitsReset || finalX < 8 || finalX > width - 8
+        let hitsStart = finalX < startLabelGap
+        let hidden = hitsToday || hitsReset || hitsStart || finalX < 8 || finalX > width - 8
         return SparklineRunOutAxisLabel(
             weekday: weekday,
             t: min(1, max(0, runOutT)),
