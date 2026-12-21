@@ -42,7 +42,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         )
         store = SnapshotStore(directoryURL: SupportDirectory.url)
         let interval = RefreshInterval(rawValue: preferences.intervalRaw)
-            ?? RefreshInterval(rawValue: 300)!
+            ?? RefreshInterval.default
         coordinator = RefreshCoordinator(interval: interval)
         session = DashboardSession()
         wireServices()
@@ -133,7 +133,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     }
 
     func setIntervalRaw(_ raw: Int) {
-        guard [60, 120, 300, 900].contains(raw), let interval = RefreshInterval(rawValue: raw) else {
+        guard let interval = RefreshInterval(rawValue: raw) else {
             return
         }
         intervalRaw = raw

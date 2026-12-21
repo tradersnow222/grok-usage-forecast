@@ -41,7 +41,7 @@ public enum SnapshotHistory {
         }
         var kept = snapshots.filter { $0.recordedAt >= cycle.start && $0.recordedAt <= cycle.reset }
         kept.append(snapshot)
-        kept.sort { $0.recordedAt < $1.recordedAt }
+        kept = CurrentCycleSamples.droppingResetCliff(kept)
         return (kept, archives)
     }
 

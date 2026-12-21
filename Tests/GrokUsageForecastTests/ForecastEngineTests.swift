@@ -220,7 +220,7 @@ final class ForecastEngineTests: XCTestCase {
         XCTAssertFalse(forecast.menuLabel.contains("–"))
     }
 
-    func testCycleToDateWaitsUntilOneHour() {
+    func testCycleToDateBurnIsLiveBeforeOneHour() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cycle = CycleWindow(
             start: now.addingTimeInterval(-30 * 60),
@@ -231,13 +231,20 @@ final class ForecastEngineTests: XCTestCase {
             cycle: cycle,
             now: now
         )
-        XCTAssertEqual(forecast.dailyBurnPercent, 0, accuracy: 0.001)
-        XCTAssertFalse(forecast.burnReady)
+        XCTAssertEqual(forecast.dailyBurnPercent, 28 / (30.0 / 60.0 / 24.0), accuracy: 0.01)
+        XCTAssertTrue(forecast.burnReady)
         XCTAssertEqual(forecast.band, .onTrack)
         XCTAssertEqual(forecast.projectedPercentAtReset, 28, accuracy: 0.001)
         XCTAssertNil(forecast.runOutAt)
-        XCTAssertEqual(forecast.menuLabel, "28% used · On track")
+        XCTAssertEqual(
+            PopoverCopy.burnRateValue(
+                burnPerDay: forecast.dailyBurnPercent,
+                burnReady: forecast.burnReady
+            ),
+            "1344%/day"
+        )
         XCTAssertFalse(forecast.menuLabel.contains("Safe"))
+        XCTAssertFalse(forecast.menuLabel.contains("Syncing"))
     }
 
     private func midpointForecast(usagePercent: Double) -> Forecast {

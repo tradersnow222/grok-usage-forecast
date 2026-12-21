@@ -26,7 +26,7 @@ struct AppPreferences {
     var intervalRaw: Int {
         get {
             let stored = defaults.integer(forKey: Key.interval)
-            return [60, 120, 300, 900].contains(stored) ? stored : 300
+            return RefreshInterval(rawValue: stored)?.rawValue ?? RefreshInterval.default.rawValue
         }
         set { defaults.set(newValue, forKey: Key.interval) }
     }

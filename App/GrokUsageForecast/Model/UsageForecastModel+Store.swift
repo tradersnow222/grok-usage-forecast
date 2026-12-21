@@ -29,7 +29,7 @@ extension UsageForecastModel {
             // A live percent with no new reset must not wipe a cycle that is still open.
             lastUpdated = snapshot.recordedAt
             snapshots.append(snapshot)
-            snapshots = snapshots.filter { $0.recordedAt >= current.start }
+            snapshots = CurrentCycleSamples.trimmed(snapshots, cycle: current, now: date)
             persistSnapshots()
         } else {
             cycle = nil
@@ -39,7 +39,7 @@ extension UsageForecastModel {
             lastUpdated = snapshot.recordedAt
             snapshots.append(snapshot)
             if let retained = lastRealCycle {
-                snapshots = snapshots.filter { $0.recordedAt >= retained.start }
+                snapshots = CurrentCycleSamples.trimmed(snapshots, cycle: retained, now: date)
             }
             persistSnapshots()
         }
@@ -100,9 +100,7 @@ extension UsageForecastModel {
             sparkSamples = latestSparkline()
             return
         }
-        let samples = snapshots
-            .filter { $0.recordedAt >= cycle.start && $0.recordedAt <= cycle.reset }
-            .sorted { $0.recordedAt < $1.recordedAt }
+        let samples = CurrentCycleSamples.trimmed(snapshots, cycle: cycle, now: now)
         sparkSamples = samples.map {
             SparkSample(recordedAt: $0.recordedAt, percent: Double($0.usagePercent))
         }
