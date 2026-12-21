@@ -3,6 +3,15 @@
     <channel>
         <title>Grok Usage Forecast</title>
         <item>
+            <title>1.3.3</title>
+            <pubDate>Sun, 20 Dec 2026 16:57:00 -0800</pubDate>
+            <sparkle:version>15</sparkle:version>
+            <sparkle:shortVersionString>1.3.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[Adds a collapsible Settings caret, immediate live Burn Pace during warm-up (showing 0%/day or 0%/hr when synced flat), pre-reset chart cliff trimming, and a 30s refresh interval option.]]></description>
+            <enclosure url="https://github.com/tradersnow222/grok-usage-forecast/releases/download/v1.3.3/Grok-Usage-Forecast-1.3.3.dmg" sparkle:edSignature="7TS+lr+RMnmMEeOHq95KvAKtT5sqgUH5v9rStueDpx4gyzw66kECR4zQQDxj2sakaXaLc+PyKcpcccN/1A+WAw==" length="3704491" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>1.3.2</title>
             <pubDate>Sun, 20 Dec 2026 15:28:00 -0800</pubDate>
             <sparkle:version>14</sparkle:version>
