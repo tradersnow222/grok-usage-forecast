@@ -23,7 +23,8 @@ final class RefreshMachineTests: XCTestCase {
             return XCTFail("429 enters backoff")
         }
         XCTAssertEqual(limitedAttempt, 1)
-        XCTAssertEqual(limitedUntil.timeIntervalSince(now), 30 * 0.85, accuracy: 0.001)
+        XCTAssertEqual(limitedUntil.timeIntervalSince(now), 60 * 0.85, accuracy: 0.001)
+        XCTAssertGreaterThan(limitedUntil.timeIntervalSince(now), 30)
         XCTAssertLessThanOrEqual(limitedUntil.timeIntervalSince(now), RefreshMachine.backoffCap)
 
         var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
@@ -36,6 +37,17 @@ final class RefreshMachineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(attempt, 3)
         XCTAssertEqual(until.timeIntervalSince(now), RefreshMachine.backoffCap, accuracy: 0.001)
         XCTAssertLessThanOrEqual(until.timeIntervalSince(now), 15 * 60)
+    }
+
+    func testOtherFailureDuringBackoffKeepsBackingOff() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var machine = RefreshMachine(now: now, interval: .default, unit: 0.5)
+        machine.recordRateLimited(at: now, unit: 0.5)
+        machine.recordFailure(at: now, unit: 0.5)
+        guard case .backingOff(_, let attempt) = machine.phase else {
+            return XCTFail("a failure during backoff should stay in backoff")
+        }
+        XCTAssertEqual(attempt, 2)
     }
 
     func testOtherFailureUsesRegularSchedule() {

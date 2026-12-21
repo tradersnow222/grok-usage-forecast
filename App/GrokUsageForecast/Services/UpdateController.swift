@@ -51,6 +51,10 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         checkForUpdates()
     }
 
+    deinit {
+        backgroundCheckTimer?.invalidate()
+    }
+
     func checkForUpdatesOnPopoverOpen() {
         checkForUpdatesInBackgroundIfEligible()
     }
@@ -111,10 +115,11 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     private func checkForUpdatesInBackgroundOnLaunch() {
-        checkForUpdatesInBackgroundIfEligible()
+        // canCheckForUpdates can still be false on the first turn after startUpdater.
+        checkForUpdatesInBackgroundIfEligible(requireCanCheck: false)
     }
 
-    private func checkForUpdatesInBackgroundIfEligible() {
+    private func checkForUpdatesInBackgroundIfEligible(requireCanCheck: Bool = true) {
         guard isUpdaterEnabled else { return }
         let updater = updaterController.updater
         let lastCheck = UpdateCheckCadence.latestCheckDate(
@@ -123,7 +128,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         )
         let shouldStart = UpdateCheckCadence.shouldStartBackgroundCheck(
             automaticallyChecksForUpdates: updater.automaticallyChecksForUpdates,
-            canCheckForUpdates: updater.canCheckForUpdates,
+            canCheckForUpdates: requireCanCheck ? updater.canCheckForUpdates : true,
             sessionInProgress: updater.sessionInProgress,
             checkInFlight: backgroundCheckInFlight,
             lastCheckDate: lastCheck,
@@ -133,6 +138,12 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         backgroundCheckInFlight = true
         lastBackgroundCheckAttempt = Date()
         updater.checkForUpdatesInBackground()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if !self.updaterController.updater.sessionInProgress {
+                self.backgroundCheckInFlight = false
+            }
+        }
     }
 
     private func syncBackgroundCheckTimer() {

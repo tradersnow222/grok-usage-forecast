@@ -97,7 +97,11 @@ final class RefreshCoordinator: NSObject {
     private func handlePath(_ satisfied: Bool) {
         let previous = wasSatisfied
         wasSatisfied = satisfied
-        guard NetworkRefreshGate.shouldRefresh(previousSatisfied: previous, nowSatisfied: satisfied) else {
+        guard NetworkRefreshGate.shouldRefreshOnReconnect(
+            previousSatisfied: previous,
+            nowSatisfied: satisfied,
+            phase: machine.phase
+        ) else {
             return
         }
         onFire?()

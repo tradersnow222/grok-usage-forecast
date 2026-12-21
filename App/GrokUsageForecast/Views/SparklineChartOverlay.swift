@@ -40,15 +40,9 @@ struct SparklineChartOverlay: View {
                     hoverDate = nil
                 }
             }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        hoverDate = date(at: value.location)
-                    }
-                    .onEnded { _ in
-                        hoverDate = nil
-                    }
-            )
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { hoverDate = date(at: $0.location) }
+                .onEnded { if date(at: $0.location) == nil { hoverDate = nil } })
     }
 
     @ViewBuilder
@@ -216,8 +210,7 @@ struct SparklineChartOverlay: View {
     }
 
     private var plotRect: CGRect? {
-        guard let plotFrame = proxy.plotFrame else { return nil }
-        return geometry[plotFrame]
+        proxy.plotFrame.map { geometry[$0] }
     }
 
     private var liveSample: SparkSample? { samples.last }
@@ -254,15 +247,20 @@ struct SparklineChartOverlay: View {
     }
 
     private var scrubReading: SparklineScrubReading? {
-        guard let hoverDate, let cycleStart, let cycleReset else { return nil }
-        return SparklineScrub.reading(
-            at: hoverDate,
-            now: now,
-            samples: samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) },
-            projection: projection,
-            cycleStart: cycleStart,
-            cycleReset: cycleReset
-        )
+        guard let hoverDate else { return nil }
+        let points = samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) }
+        if let cycleStart, let cycleReset {
+            return SparklineScrub.reading(
+                at: hoverDate,
+                now: now,
+                samples: points,
+                projection: projection,
+                cycleStart: cycleStart,
+                cycleReset: cycleReset
+            )
+        }
+        guard let used = SparklineScrub.usedPercent(at: hoverDate, samples: points) else { return nil }
+        return SparklineScrubReading(date: hoverDate, kind: .used, percent: used, safeLimitPercent: 0)
     }
 
     private func tooltipX(_ date: Date, plot: CGRect) -> CGFloat {
@@ -270,9 +268,12 @@ struct SparklineChartOverlay: View {
     }
 
     private func tooltip(_ reading: SparklineScrubReading) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        let detail = (cycleStart != nil && cycleReset != nil)
+            ? SparklineScrub.detailText(reading)
+            : "Used \(ForecastDisplay.wholeNumber(reading.percent))%"
+        return VStack(alignment: .leading, spacing: 1) {
             Text(SparklineScrub.timestampText(reading.date, kind: reading.kind))
-            Text(SparklineScrub.detailText(reading))
+            Text(detail)
         }
         .font(.caption2.monospacedDigit())
         .padding(.horizontal, 6)

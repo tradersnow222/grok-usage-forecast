@@ -223,15 +223,20 @@ struct SparklineView: View {
     }
 
     private var scrubReading: SparklineScrubReading? {
-        guard let hoverDate, let cycleStart, let cycleReset else { return nil }
-        return SparklineScrub.reading(
-            at: hoverDate,
-            now: liveSample?.recordedAt ?? Date(),
-            samples: samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) },
-            projection: projection,
-            cycleStart: cycleStart,
-            cycleReset: cycleReset
-        )
+        guard let hoverDate else { return nil }
+        let points = samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) }
+        if let cycleStart, let cycleReset {
+            return SparklineScrub.reading(
+                at: hoverDate,
+                now: liveSample?.recordedAt ?? Date(),
+                samples: points,
+                projection: projection,
+                cycleStart: cycleStart,
+                cycleReset: cycleReset
+            )
+        }
+        guard let used = SparklineScrub.usedPercent(at: hoverDate, samples: points) else { return nil }
+        return SparklineScrubReading(date: hoverDate, kind: .used, percent: used, safeLimitPercent: 0)
     }
 
     private var accessibilityText: String {
