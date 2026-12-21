@@ -19,7 +19,11 @@ struct ForecastPopoverView: View {
             }
             footer
             if showSettings {
-                PopoverSettingsSection(model: model, updates: updates)
+                PopoverSettingsSection(model: model, updates: updates) {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        showSettings = PopoverSettingsChrome.visibilityAfterHeaderCollapse()
+                    }
+                }
             }
         }
         .padding(16)
