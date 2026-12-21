@@ -32,6 +32,10 @@ public struct SparklineRunOutAxisLabel: Equatable, Sendable {
     public let isHidden: Bool
 }
 
+public struct SparklineTodayAxisLabel: Equatable, Sendable {
+    public let x: Double
+    public let isHidden: Bool
+}
 public enum SparklineChartLayout {
     public static let defaultCycleDays = 7.0
     public static let defaultCycleHours = 168.0
@@ -46,6 +50,8 @@ public enum SparklineChartLayout {
     public static let resetLabelGap = 82.0
     /// Left start date plus half the run-out weekday and padding.
     public static let startLabelGap = 52.0
+    public static let todayStartGap = 48.0
+    public static let todayResetGap = 88.0
 
     /// Active cycle length in days. Missing, reversed, or non-finite windows use 7 days.
     public static func cycleDays(start: Date?, reset: Date?) -> Double {
@@ -182,6 +188,21 @@ public enum SparklineChartLayout {
 
     public static func resetAxisLabel(_ date: Date) -> String {
         PopoverCopy.resetsLabel(date)
+    }
+
+    public static func axisX(t: Double, plotWidth: Double) -> Double {
+        min(1, max(0, t)) * max(plotWidth, 1)
+    }
+
+    public static func todayAxisLabel(todayT: Double, plotWidth: Double) -> SparklineTodayAxisLabel {
+        let width = max(plotWidth, 1)
+        let x = axisX(t: todayT, plotWidth: width)
+        let hidden = x < todayStartGap || width - x < todayResetGap
+        return SparklineTodayAxisLabel(x: min(max(x, 18), width - 18), isHidden: hidden)
+    }
+
+    public static func estimatedPillWidth(_ text: String) -> Double {
+        max(72, Double(text.count) * 6.2 + 18)
     }
 
     /// Hide or shift the coral weekday when it would collide with Today or Resets.

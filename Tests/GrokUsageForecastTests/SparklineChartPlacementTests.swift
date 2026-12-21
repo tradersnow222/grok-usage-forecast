@@ -125,6 +125,38 @@ final class SparklineChartPlacementTests: XCTestCase {
         XCTAssertTrue(label.isHidden)
     }
 
+    func testAxisXUsesFullPlotWidth() {
+        XCTAssertEqual(SparklineChartLayout.axisX(t: 0, plotWidth: 280), 0, accuracy: 0.001)
+        XCTAssertEqual(SparklineChartLayout.axisX(t: 0.5, plotWidth: 280), 140, accuracy: 0.001)
+        XCTAssertEqual(SparklineChartLayout.axisX(t: 1, plotWidth: 280), 280, accuracy: 0.001)
+    }
+
+    func testTodayHidesAtCycleBoundaries() {
+        let start = SparklineChartLayout.todayAxisLabel(todayT: 0.02, plotWidth: 280)
+        XCTAssertTrue(start.isHidden)
+        let reset = SparklineChartLayout.todayAxisLabel(todayT: 0.98, plotWidth: 280)
+        XCTAssertTrue(reset.isHidden)
+        let mid = SparklineChartLayout.todayAxisLabel(todayT: 0.5, plotWidth: 280)
+        XCTAssertFalse(mid.isHidden)
+        XCTAssertEqual(mid.x, 140, accuracy: 0.001)
+    }
+
+    func testEstimatedPillWidthFitsLongRunOutCopy() {
+        let short = SparklineChartLayout.estimatedPillWidth("Est. 72% by Dec 24")
+        let long = SparklineChartLayout.estimatedPillWidth("Runs out Wed 10:30 AM")
+        XCTAssertGreaterThan(short, 108)
+        XCTAssertGreaterThan(long, 124)
+        let center = SparklineChartLayout.runOutPillCenter(
+            beaconX: 40,
+            pillWidth: long,
+            pillHeight: 18,
+            plotWidth: 280,
+            plotHeight: 108
+        )
+        XCTAssertGreaterThanOrEqual(center.x - long / 2, 0)
+        XCTAssertLessThanOrEqual(center.x + long / 2, 280)
+    }
+
     func testRunOutWeekdayStaysPutWhenClear() {
         let label = SparklineChartLayout.runOutAxisLabel(
             weekday: "Tue",

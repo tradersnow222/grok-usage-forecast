@@ -116,7 +116,7 @@ struct SparklineChartOverlay: View {
             percent: projection.end.percent,
             reset: reset
         )
-        let size = CGSize(width: 108, height: 18)
+        let size = CGSize(width: SparklineChartLayout.estimatedPillWidth(text), height: 18)
         let endY = yPosition(percent: projection.end.percent, plot: plot) - plot.minY
         let center = SparklineChartLayout.onTrackPillCenter(
             endpointY: endY,
@@ -154,7 +154,7 @@ struct SparklineChartOverlay: View {
         .allowsHitTesting(false)
 
         let text = SparklineChartLayout.runOutPillText(runOut)
-        let size = CGSize(width: 124, height: 18)
+        let size = CGSize(width: SparklineChartLayout.estimatedPillWidth(text), height: 18)
         let center = SparklineChartLayout.runOutPillCenter(
             beaconX: beaconX - plot.minX,
             pillWidth: size.width,
@@ -180,6 +180,7 @@ struct SparklineChartOverlay: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
+            .fixedSize()
             .background {
                 Capsule()
                     .fill(cardBackground)
