@@ -152,7 +152,7 @@ final class PopoverCopyTests: XCTestCase {
 
     func testChartHeaderCopy() {
         XCTAssertEqual(PopoverCopy.chartTitle, "WEEKLY USAGE")
-        XCTAssertEqual(PopoverCopy.chartSubtitle, "Actual · Forecast")
+        XCTAssertEqual(PopoverCopy.chartSubtitle, "Used · Projected")
         let line = "\(PopoverCopy.chartTitle) \(PopoverCopy.chartSubtitle)"
         XCTAssertFalse(line.contains("\u{2014}"))
         XCTAssertFalse(line.contains("\u{2013}"))

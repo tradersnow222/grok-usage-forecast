@@ -60,8 +60,8 @@ public enum PopoverCopy {
     /// Chart card header. Same role as the stat column labels.
     public static let chartTitle = "WEEKLY USAGE"
 
-    /// Chart card subtitle. One line of context for the plot.
-    public static let chartSubtitle = "Actual · Forecast"
+    /// Chart card subtitle. Legend now uses Used and Projected swatches.
+    public static let chartSubtitle = "Used · Projected"
 
     /// `Dec 17 - Dec 24`. Uses a hyphen, matching the usage page window.
     public static func windowRange(start: Date, reset: Date) -> String {

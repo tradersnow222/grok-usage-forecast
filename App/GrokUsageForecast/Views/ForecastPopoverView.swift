@@ -92,7 +92,8 @@ struct ForecastPopoverView: View {
                     cycleStart: model.cycle?.start,
                     cycleReset: model.cycle?.reset,
                     runOutAt: model.forecast?.runOutAt,
-                    projectedPercentAtReset: model.forecast?.projectedPercentAtReset
+                    projectedPercentAtReset: model.forecast?.projectedPercentAtReset,
+                    burnRateMode: model.burnRateMode
                 )
             }
         } else if model.isSignedIn {

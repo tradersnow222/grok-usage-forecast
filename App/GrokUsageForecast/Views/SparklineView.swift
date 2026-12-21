@@ -18,6 +18,7 @@ struct SparklineView: View {
     var cycleReset: Date? = nil
     var runOutAt: Date? = nil
     var projectedPercentAtReset: Double? = nil
+    var burnRateMode: BurnRateDisplayMode = .perDay
 
     @State private var hoverDate: Date?
 
@@ -32,6 +33,12 @@ struct SparklineView: View {
             chartHeader
             scaledChart
                 .frame(height: height)
+            SparklineAxisLabels(
+                cycleStart: cycleStart,
+                cycleReset: cycleReset,
+                liveDate: liveSample?.recordedAt,
+                runOutAt: atRiskRunOut
+            )
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 10)
@@ -40,20 +47,15 @@ struct SparklineView: View {
         .accessibilityLabel(accessibilityText)
     }
 
-    // User rule: quiet chart header, same caption style as the stat labels. Subtitle never truncates.
     private var chartHeader: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             Text(PopoverCopy.chartTitle)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .tracking(0.6)
                 .lineLimit(1)
             Spacer()
-            Text(PopoverCopy.chartSubtitle)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            SparklineLegend(accent: bandColor)
         }
     }
 
@@ -78,49 +80,39 @@ struct SparklineView: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, 50, 100]) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(Color.primary.opacity(0.08))
+                    .foregroundStyle(gridColor(value))
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
                         Text("\(Int(number))%")
-                            .font(.caption2)
+                            .font(.system(size: 10).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .chartXAxis {
-            AxisMarks(values: xTicks) { value in
-                AxisValueLabel(anchor: xLabelAnchor(value)) {
-                    if let date = value.as(Date.self) {
-                        Text(PopoverCopy.resetDay(date))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
+        .chartXAxis(.hidden)
         .chartOverlay { proxy in
             GeometryReader { geometry in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            hoverDate = date(at: location, proxy: proxy, geometry: geometry)
-                        case .ended:
-                            hoverDate = nil
-                        }
-                    }
-                if let selected, let plotFrame = proxy.plotFrame {
-                    let frame = geometry[plotFrame]
-                    let xInPlot = proxy.position(forX: selected.recordedAt) ?? frame.midX
-                    let x = min(max(frame.origin.x + xInPlot, 64), max(geometry.size.width - 64, 64))
-                    tooltip(selected)
-                        .position(x: x, y: 16)
-                }
+                SparklineChartOverlay(
+                    proxy: proxy,
+                    geometry: geometry,
+                    samples: samples,
+                    bandColor: bandColor,
+                    cycleStart: cycleStart,
+                    cycleReset: cycleReset,
+                    burnRateMode: burnRateMode,
+                    projection: projection,
+                    hoverDate: $hoverDate
+                )
             }
         }
+    }
+
+    private func gridColor(_ value: AxisValue) -> Color {
+        let number = value.as(Double.self) ?? -1
+        if number >= 99.5 { return Color.white.opacity(0.20) }
+        if number <= 0.5 { return Color.white.opacity(0.13) }
+        return Color.white.opacity(0.07)
     }
 
     @ChartContentBuilder
@@ -151,13 +143,7 @@ struct SparklineView: View {
                 y: .value("Usage", sample.percent),
                 series: .value("Series", "Actual")
             )
-            .foregroundStyle(
-                LinearGradient(
-                    colors: [bandColor.opacity(0.26), bandColor.opacity(0.02)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
+            .foregroundStyle(bandColor.opacity(0.14))
             .interpolationMethod(.monotone)
 
             LineMark(
@@ -166,7 +152,7 @@ struct SparklineView: View {
                 series: .value("Series", "Actual")
             )
             .foregroundStyle(bandColor)
-            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.monotone)
         }
     }
@@ -189,14 +175,6 @@ struct SparklineView: View {
             )
             .foregroundStyle(bandColor.opacity(opacity))
             .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-            if segment.hitsLimit {
-                PointMark(
-                    x: .value("When", segment.end.date),
-                    y: .value("Usage", segment.end.percent)
-                )
-                .foregroundStyle(bandColor)
-                .symbolSize(28)
-            }
         }
     }
 
@@ -215,20 +193,6 @@ struct SparklineView: View {
         }
     }
 
-    /// Full-cycle dates when the window is valid, otherwise one tick per sample day.
-    private var xTicks: [Date] {
-        if let start = cycleStart, let reset = cycleReset, reset > start {
-            return SparklineProjection.cycleAxisTicks(start: start, reset: reset)
-        }
-        return PopoverCopy.chartDayTicks(samples.map(\.recordedAt))
-    }
-
-    /// Keep the reset label inside the plot so the last date never clips.
-    private func xLabelAnchor(_ value: AxisValue) -> UnitPoint {
-        guard let date = value.as(Date.self), let last = xTicks.last else { return .top }
-        return abs(date.timeIntervalSince(last)) < 1 ? .topTrailing : .top
-    }
-
     private var projection: SparklineProjectionSegment? {
         let last = samples.last
         return SparklineProjection.segment(
@@ -242,6 +206,13 @@ struct SparklineView: View {
         )
     }
 
+    private var liveSample: SparkSample? { samples.last }
+
+    private var atRiskRunOut: Date? {
+        guard projection?.hitsLimit == true else { return nil }
+        return projection?.end.date
+    }
+
     private var selected: SparkSample? {
         guard let hoverDate else { return nil }
         return samples.min {
@@ -251,43 +222,44 @@ struct SparklineView: View {
 
     private var accessibilityText: String {
         let latest = samples[samples.count - 1].percent
-        return "\(PopoverCopy.chartTitle). \(PopoverCopy.chartSubtitle). Latest \(caption(latest)) used"
-    }
-
-    private func tooltip(_ sample: SparkSample) -> some View {
-        let used = sample.percent
-        return VStack(alignment: .leading, spacing: 1) {
-            Text(timestamp(sample.recordedAt))
-            Text(ForecastDisplay.percentUsedText(used))
-        }
-        .font(.caption2.monospacedDigit())
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .allowsHitTesting(false)
-    }
-
-    private func date(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
-        let x: CGFloat
-        if let plotFrame = proxy.plotFrame {
-            let frame = geometry[plotFrame]
-            x = location.x - frame.origin.x
-            guard x >= 0, x <= frame.width else { return nil }
-        } else {
-            x = location.x
-        }
-        return proxy.value(atX: x, as: Date.self)
-    }
-
-    private func timestamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "MMM d, h:mm a"
-        return formatter.string(from: date)
+        let limit = SparklineChartLayout.safeLimitLabel(
+            mode: burnRateMode,
+            cycleStart: cycleStart,
+            cycleReset: cycleReset
+        )
+        return "\(PopoverCopy.chartTitle). \(SparklineChartLayout.usedLegend). \(SparklineChartLayout.projectedLegend). \(limit). Latest \(caption(latest)) used"
     }
 
     private func caption(_ value: Double) -> String {
         "\(ForecastDisplay.percentString(value))%"
+    }
+}
+
+private struct SparklineLegend: View {
+    let accent: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            legendItem(title: SparklineChartLayout.usedLegend, dashed: false)
+            legendItem(title: SparklineChartLayout.projectedLegend, dashed: true)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func legendItem(title: String, dashed: Bool) -> some View {
+        HStack(spacing: 4) {
+            Capsule()
+                .fill(dashed ? Color.clear : accent)
+                .overlay {
+                    if dashed {
+                        Capsule()
+                            .stroke(accent, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                    }
+                }
+                .frame(width: 12, height: 2.5)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
     }
 }
