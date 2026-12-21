@@ -61,6 +61,10 @@ public struct RefreshMachine: Equatable, Sendable {
     }
 
     public mutating func recordFailure(at now: Date, unit: Double) {
+        if case .backingOff = phase {
+            enterBackoff(at: now, unit: unit)
+            return
+        }
         scheduleNext(at: now, unit: unit)
     }
 
@@ -103,7 +107,8 @@ public struct RefreshMachine: Equatable, Sendable {
 
     private mutating func enterBackoff(at now: Date, unit: Double) {
         backoffAttempt += 1
-        let multiplier = pow(2, Double(backoffAttempt - 1))
+        // First retry waits twice the base cadence so 429/5xx is slower than the 30s schedule.
+        let multiplier = pow(2, Double(backoffAttempt))
         let exponential = interval.seconds * multiplier
         let jittered = exponential * Self.jitterFactor(unit: unit)
         let delay = min(Self.backoffCap, jittered)

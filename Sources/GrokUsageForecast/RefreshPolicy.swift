@@ -46,4 +46,19 @@ public enum NetworkRefreshGate {
     public static func shouldRefresh(previousSatisfied: Bool?, nowSatisfied: Bool) -> Bool {
         previousSatisfied == false && nowSatisfied
     }
+
+    /// Reconnect must not skip 429/5xx backoff or a sleep/lock pause.
+    public static func shouldRefreshOnReconnect(
+        previousSatisfied: Bool?,
+        nowSatisfied: Bool,
+        phase: RefreshMachine.Phase
+    ) -> Bool {
+        guard shouldRefresh(previousSatisfied: previousSatisfied, nowSatisfied: nowSatisfied) else {
+            return false
+        }
+        if case .scheduled = phase {
+            return true
+        }
+        return false
+    }
 }

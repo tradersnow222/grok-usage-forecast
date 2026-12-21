@@ -12,6 +12,7 @@ struct SparklineChartOverlay: View {
     let cycleReset: Date?
     let burnRateMode: BurnRateDisplayMode
     let projection: SparklineProjectionSegment?
+    let now: Date
     @Binding var hoverDate: Date?
 
     var body: some View {
@@ -20,9 +21,9 @@ struct SparklineChartOverlay: View {
             if let plot = plotRect {
                 annotationLayer(plot: plot)
             }
-            if let selected, let plot = plotRect {
-                tooltip(selected)
-                    .position(x: tooltipX(selected, plot: plot), y: plot.minY + 16)
+            if let reading = scrubReading, let plot = plotRect {
+                tooltip(reading)
+                    .position(x: tooltipX(reading.date, plot: plot), y: plot.minY + 16)
             }
         }
     }
@@ -39,6 +40,9 @@ struct SparklineChartOverlay: View {
                     hoverDate = nil
                 }
             }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { hoverDate = date(at: $0.location) }
+                .onEnded { if date(at: $0.location) == nil { hoverDate = nil } })
     }
 
     @ViewBuilder
@@ -93,6 +97,10 @@ struct SparklineChartOverlay: View {
         .allowsHitTesting(false)
     }
 
+    private var stationaryLabelOpacity: Double {
+        SparklineScrub.stationaryLabelsVisible(isScrubbing: hoverDate != nil) ? 1 : 0
+    }
+
     private func safeLimitLabel(placement: SparklineSafeLimitPlacement, plot: CGRect) -> some View {
         Text(
             SparklineChartLayout.safeLimitLabel(
@@ -108,6 +116,8 @@ struct SparklineChartOverlay: View {
             x: plot.minX + placement.label.x,
             y: plot.minY + placement.label.y
         )
+        .opacity(stationaryLabelOpacity)
+        .animation(.easeInOut(duration: 0.15), value: hoverDate != nil)
         .allowsHitTesting(false)
     }
 
@@ -127,6 +137,8 @@ struct SparklineChartOverlay: View {
         )
         return pill(text: text, tint: Color.green)
             .position(x: plot.minX + center.x, y: plot.minY + center.y)
+            .opacity(stationaryLabelOpacity)
+            .animation(.easeInOut(duration: 0.15), value: hoverDate != nil)
             .allowsHitTesting(false)
     }
 
@@ -167,10 +179,14 @@ struct SparklineChartOverlay: View {
             path.addLine(to: CGPoint(x: beaconX, y: beaconY))
         }
         .stroke(coral, lineWidth: 1)
+        .opacity(stationaryLabelOpacity)
+        .animation(.easeInOut(duration: 0.15), value: hoverDate != nil)
         .allowsHitTesting(false)
 
         pill(text: text, tint: coral)
             .position(x: plot.minX + center.x, y: plot.minY + center.y)
+            .opacity(stationaryLabelOpacity)
+            .animation(.easeInOut(duration: 0.15), value: hoverDate != nil)
             .allowsHitTesting(false)
     }
 
@@ -194,8 +210,7 @@ struct SparklineChartOverlay: View {
     }
 
     private var plotRect: CGRect? {
-        guard let plotFrame = proxy.plotFrame else { return nil }
-        return geometry[plotFrame]
+        proxy.plotFrame.map { geometry[$0] }
     }
 
     private var liveSample: SparkSample? { samples.last }
@@ -231,21 +246,34 @@ struct SparklineChartOverlay: View {
         return plot.minY + CGFloat(1 - clamped / 100) * plot.height
     }
 
-    private var selected: SparkSample? {
+    private var scrubReading: SparklineScrubReading? {
         guard let hoverDate else { return nil }
-        return samples.min {
-            abs($0.recordedAt.timeIntervalSince(hoverDate)) < abs($1.recordedAt.timeIntervalSince(hoverDate))
+        let points = samples.map { SparklineScrubPoint(date: $0.recordedAt, percent: $0.percent) }
+        if let cycleStart, let cycleReset {
+            return SparklineScrub.reading(
+                at: hoverDate,
+                now: now,
+                samples: points,
+                projection: projection,
+                cycleStart: cycleStart,
+                cycleReset: cycleReset
+            )
         }
+        guard let used = SparklineScrub.usedPercent(at: hoverDate, samples: points) else { return nil }
+        return SparklineScrubReading(date: hoverDate, kind: .used, percent: used, safeLimitPercent: 0)
     }
 
-    private func tooltipX(_ sample: SparkSample, plot: CGRect) -> CGFloat {
-        min(max(xPosition(date: sample.recordedAt, plot: plot), 64), max(geometry.size.width - 64, 64))
+    private func tooltipX(_ date: Date, plot: CGRect) -> CGFloat {
+        min(max(xPosition(date: date, plot: plot), 78), max(geometry.size.width - 78, 78))
     }
 
-    private func tooltip(_ sample: SparkSample) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(timestamp(sample.recordedAt))
-            Text(ForecastDisplay.percentUsedText(sample.percent))
+    private func tooltip(_ reading: SparklineScrubReading) -> some View {
+        let detail = (cycleStart != nil && cycleReset != nil)
+            ? SparklineScrub.detailText(reading)
+            : "Used \(ForecastDisplay.wholeNumber(reading.percent))%"
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(SparklineScrub.timestampText(reading.date, kind: reading.kind))
+            Text(detail)
         }
         .font(.caption2.monospacedDigit())
         .padding(.horizontal, 6)
@@ -263,14 +291,6 @@ struct SparklineChartOverlay: View {
             x = location.x
         }
         return proxy.value(atX: x, as: Date.self)
-    }
-
-    private func timestamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "MMM d, h:mm a"
-        return formatter.string(from: date)
     }
 
     private var cardBackground: Color {

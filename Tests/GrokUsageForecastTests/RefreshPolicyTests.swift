@@ -49,4 +49,36 @@ final class RefreshPolicyTests: XCTestCase {
         XCTAssertFalse(NetworkRefreshGate.shouldRefresh(previousSatisfied: false, nowSatisfied: false))
         XCTAssertTrue(NetworkRefreshGate.shouldRefresh(previousSatisfied: false, nowSatisfied: true))
     }
+
+    func testReconnectDoesNotSkipBackoffOrPause() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(
+            NetworkRefreshGate.shouldRefreshOnReconnect(
+                previousSatisfied: false,
+                nowSatisfied: true,
+                phase: .scheduled(now)
+            )
+        )
+        XCTAssertFalse(
+            NetworkRefreshGate.shouldRefreshOnReconnect(
+                previousSatisfied: false,
+                nowSatisfied: true,
+                phase: .backingOff(until: now, attempt: 1)
+            )
+        )
+        XCTAssertFalse(
+            NetworkRefreshGate.shouldRefreshOnReconnect(
+                previousSatisfied: false,
+                nowSatisfied: true,
+                phase: .pausedSleep
+            )
+        )
+        XCTAssertFalse(
+            NetworkRefreshGate.shouldRefreshOnReconnect(
+                previousSatisfied: false,
+                nowSatisfied: true,
+                phase: .pausedLocked
+            )
+        )
+    }
 }

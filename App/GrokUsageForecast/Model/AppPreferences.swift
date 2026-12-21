@@ -6,7 +6,7 @@ struct AppPreferences {
     private let defaults: UserDefaults
 
     private enum Key {
-        static let interval = "grok-usage-forecast.interval-seconds"
+        // Legacy grok-usage-forecast.interval-seconds is ignored so upgrades use the automatic 30s cadence.
         static let compact = "grok-usage-forecast.compact-label"
         static let burnRate = "grok-usage-forecast.burn-rate-mode"
         static let signedIn = "grok-usage-forecast.signed-in"
@@ -21,14 +21,6 @@ struct AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-    }
-
-    var intervalRaw: Int {
-        get {
-            let stored = defaults.integer(forKey: Key.interval)
-            return RefreshInterval(rawValue: stored)?.rawValue ?? RefreshInterval.default.rawValue
-        }
-        set { defaults.set(newValue, forKey: Key.interval) }
     }
 
     var prefersCompact: Bool {

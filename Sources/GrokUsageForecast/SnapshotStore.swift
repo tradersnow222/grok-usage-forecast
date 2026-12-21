@@ -44,7 +44,7 @@ public struct SnapshotStore: Sendable {
 
     public func loadRefreshInterval() throws -> RefreshInterval {
         let state = try loadState()
-        return RefreshInterval(rawValue: state.refreshInterval) ?? .default
+        return RefreshInterval.automaticCadence(storedRawValue: state.refreshInterval)
     }
 
     public func saveRefreshInterval(_ interval: RefreshInterval) throws {
